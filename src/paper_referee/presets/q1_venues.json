@@ -1,0 +1,2848 @@
+{
+  "catalog_id": "q1_venues",
+  "catalog_name": "Multidisciplinary Q1 & CORE A* Venue Catalog",
+  "description": "65 flagship Q1 journals and CORE A* conferences across 12 academic disciplines, with 12 domain-specialized 4-reviewer panels (48 personas) and 18 arXiv categories.",
+  "venues": [
+    {
+      "key": "aij",
+      "name": "Artificial Intelligence (AIJ)",
+      "short_name": "Artificial Intelligence (AI 원론·추론)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "Elsevier BV",
+      "issn": "0004-3702",
+      "scope_summary": "Foundational AI research covering reasoning, planning, search, multi-agent systems, game theory, knowledge representation, and theoretical machine learning.",
+      "mismatch_examples": "Purely empirical deep learning tuning lacking formal conceptual, algorithmic, or theoretical foundations.",
+      "word_limit_min": 7000,
+      "word_limit_max": 15000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely empirical deep learning tuning lacking formal conceptual",
+        "algorithmic",
+        "theoretical foundations."
+      ],
+      "review_style_notes": "형식적 문제 정의, 계산복잡도·이론적 성질 증명 및 인공지능 원론적 기여도를 최우선으로 평가합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/artificial-intelligence/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S196139623) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "eswa",
+      "name": "Expert Systems with Applications (ESWA)",
+      "short_name": "ESWA (응용 AI·전문가 시스템)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "Elsevier BV",
+      "issn": "0957-4174",
+      "scope_summary": "Applied artificial intelligence, intelligent decision support systems, machine learning and deep learning architectures applied to engineering, finance, energy, healthcare, mobility, and industrial analytics with strong empirical validation.",
+      "mismatch_examples": "Purely qualitative social science essays without intelligent system design, or trivial off-the-shelf model applications lacking methodological adaptation or thorough comparison.",
+      "word_limit_min": 6000,
+      "word_limit_max": 11000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely qualitative social science essays without intelligent system design",
+        "or trivial off-the-shelf model applications lacking methodological adaptation or thorough comparison"
+      ],
+      "review_style_notes": "지능형 의사결정·응용 AI 시스템의 설계 완성도, 다수 최신 베이스라인 비교, 통계적 유의성과 실무 적용성을 중점 평가합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/expert-systems-with-applications",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tnnls",
+      "name": "IEEE Transactions on Neural Networks and Learning Systems (TNNLS)",
+      "short_name": "IEEE TNNLS (신경망·학습시스템)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "2162-237X",
+      "scope_summary": "Theory, design, and applications of neural networks, deep learning architectures, reinforcement learning, continual learning, and adaptive learning systems.",
+      "mismatch_examples": "Off-the-shelf model deployment without architectural, theoretical, or learning-dynamics contributions.",
+      "word_limit_min": 6000,
+      "word_limit_max": 11500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Off-the-shelf model deployment without architectural",
+        "theoretical",
+        "learning-dynamics contributions."
+      ],
+      "review_style_notes": "신경망 이론·수렴 분석, 학습 동역학의 엄밀성 및 다양한 벤치마크 비교 검증을 중시합니다.",
+      "author_guidelines_url": "https://cis.ieee.org/publications/t-neural-networks-and-learning-systems",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4210175523) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tpami",
+      "name": "IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI)",
+      "short_name": "IEEE TPAMI (패턴인식·비전·AI)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "IEEE Computer Society",
+      "issn": "0162-8828",
+      "scope_summary": "Foundational advances in computer vision, pattern recognition, machine learning, multimodal representation, and intelligent analysis with rigorous empirical validation.",
+      "mismatch_examples": "Narrow engineering case studies, conference papers republished without substantial new theory or experiments, or weak baselines.",
+      "word_limit_min": 6500,
+      "word_limit_max": 12000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Narrow engineering case studies",
+        "conference papers republished without substantial new theory",
+        "experiments"
+      ],
+      "review_style_notes": "학회 확장판의 실질적 신규 기여, 광범위한 SOTA 벤치마크와 Ablation 검증, 이론적 통찰을 중시합니다.",
+      "author_guidelines_url": "https://www.computer.org/csdl/journal/tp/write-for-us/15088",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S199944782) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ins",
+      "name": "Information Sciences",
+      "short_name": "Information Sciences (정보과학·지능시스템)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "Elsevier BV",
+      "issn": "0020-0255",
+      "scope_summary": "Information theory, computational intelligence, data mining, machine learning algorithms, soft computing, and intelligent information systems.",
+      "mismatch_examples": "Superficial dataset tuning without methodological novelty or statistical significance testing across multiple benchmarks.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Superficial dataset tuning without methodological novelty",
+        "statistical significance testing across multiple benchmarks."
+      ],
+      "review_style_notes": "알고리즘 독창성, 다수 벤치마크 기반 통계적 유의성 검정 및 계산 효율 분석을 중점 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/information-sciences/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S192650101) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "jmlr",
+      "name": "Journal of Machine Learning Research (JMLR)",
+      "short_name": "JMLR (기계학습 이론·알고리즘)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "The MIT Press",
+      "issn": "1532-4435",
+      "scope_summary": "Original theoretical and algorithmic research in machine learning, statistical learning theory, optimization, probabilistic inference, and open-source ML software.",
+      "mismatch_examples": "Incremental application wrappers without mathematical or algorithmic depth, or unverified proprietary benchmarks.",
+      "word_limit_min": 6500,
+      "word_limit_max": 16000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Incremental application wrappers without mathematical",
+        "algorithmic depth",
+        "unverified proprietary benchmarks."
+      ],
+      "review_style_notes": "수학적 증명 완결성, 일반화·수렴 이론, 공개 코드와 장기적 방법론 기여도를 엄격히 심사합니다.",
+      "author_guidelines_url": "https://www.jmlr.org/author-info.html",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S118988714) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "nature_mi",
+      "name": "Nature Machine Intelligence",
+      "short_name": "Nature Machine Intelligence (AI 원리·과학 파급)",
+      "domain": "nature_multidisciplinary",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "nature_multidisciplinary",
+      "publisher": "Nature Portfolio",
+      "issn": "2522-5839",
+      "scope_summary": "High-impact scientific breakthroughs advancing machine intelligence principles or applying AI to major scientific and societal problems with broad readability and rigorous validation.",
+      "mismatch_examples": "Narrow incremental benchmark leaderboards improving a metric by less than 1-2% without deeper scientific insight or broader significance.",
+      "word_limit_min": 3000,
+      "word_limit_max": 5500,
+      "abstract_word_limit": 200,
+      "criteria_weights": {
+        "novelty": 0.3,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Narrow incremental benchmark leaderboards improving a metric by less than 1-2% without deeper scientific insight or broader significance"
+      ],
+      "review_style_notes": "기계지능의 원리 규명과 학문적·사회적 파급력, 비전문가도 이해 가능한 서술, 시각화 완성도를 최우선 평가합니다.",
+      "author_guidelines_url": "https://www.nature.com/natmachintell/authors-and-referees",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "neurips_icml",
+      "name": "NeurIPS / ICML / ICLR",
+      "short_name": "NeurIPS / ICML / ICLR (기초 ML·이론·표현학습)",
+      "domain": "ml_ai",
+      "category": "컴퓨터과학 · AI · 기계학습",
+      "persona_profile": "ml_ai",
+      "publisher": "NeurIPS / ICML / ICLR",
+      "issn": "",
+      "scope_summary": "Foundational machine learning algorithms, representation learning, theoretical guarantees, novel architectures, optimization, reinforcement learning theory, and rigorous general benchmark methodology.",
+      "mismatch_examples": "Purely applied domain case studies without general ML algorithmic novelty, urban policy surveys, or routine domain wrappers.",
+      "word_limit_min": 4500,
+      "word_limit_max": 8500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely applied domain case studies without general ML algorithmic novelty",
+        "urban policy surveys",
+        "or routine domain wrappers"
+      ],
+      "review_style_notes": "수학적 정식화, 일반화·표현학습 이론, 엄밀한 베이스라인 통제와 Ablation 실험을 최우선으로 심사합니다.",
+      "author_guidelines_url": "https://neurips.cc/Conferences/Current/CallForPapers",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "acl_emnlp",
+      "name": "ACL / EMNLP / NAACL",
+      "short_name": "ACL / EMNLP / NAACL (자연어·LLM·에이전트)",
+      "domain": "nlp_agent",
+      "category": "자연어처리 · 정보검색 · 웹",
+      "persona_profile": "nlp_agent",
+      "publisher": "Association for Computational Linguistics",
+      "issn": "",
+      "scope_summary": "Natural language processing, computational linguistics, large language models, reasoning, prompting, tool-using agents, retrieval, evaluation, and error analysis.",
+      "mismatch_examples": "Transportation traffic control, electric vehicle charging infrastructure, logistics routing, or pure hardware and biology studies lacking language or textual reasoning components.",
+      "word_limit_min": 4000,
+      "word_limit_max": 7500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.2,
+        "empirical_rigor": 0.25,
+        "clarity": 0.15,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Transportation traffic control",
+        "electric vehicle charging infrastructure",
+        "logistics routing",
+        "or pure hardware and biology studies lacking language or textual reasoning components"
+      ],
+      "review_style_notes": "언어·에이전트 행동 분석, 정성적 오류 사례 분석, 재현 가능한 평가 프로토콜과 한계·윤리 검토를 중시합니다.",
+      "author_guidelines_url": "https://aclrollingreview.org/cfp",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "acm_tois",
+      "name": "ACM Transactions on Information Systems (TOIS)",
+      "short_name": "ACM TOIS (정보검색·추천·RAG)",
+      "domain": "nlp_agent",
+      "category": "자연어처리 · 정보검색 · 웹",
+      "persona_profile": "nlp_agent",
+      "publisher": "Association for Computing Machinery",
+      "issn": "1046-8188",
+      "scope_summary": "Information retrieval, recommender systems, retrieval-augmented generation, search ranking, user modeling, and large-scale knowledge access.",
+      "mismatch_examples": "Small toy retrieval demos lacking offline/online evaluation rigor, significance tests, or realistic latency analysis.",
+      "word_limit_min": 6000,
+      "word_limit_max": 12000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Small toy retrieval demos lacking offline/online evaluation rigor",
+        "significance tests",
+        "realistic latency analysis."
+      ],
+      "review_style_notes": "표준 IR·추천 벤치마크의 공정 비교, 다중 지표 유의성 검증 및 시스템 확장성을 중시합니다.",
+      "author_guidelines_url": "https://dl.acm.org/journal/tois/author-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4394735545) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ipm",
+      "name": "Information Processing & Management (IPM)",
+      "short_name": "IPM (정보처리·텍스트마이닝)",
+      "domain": "nlp_agent",
+      "category": "자연어처리 · 정보검색 · 웹",
+      "persona_profile": "nlp_agent",
+      "publisher": "Elsevier BV",
+      "issn": "0020-0271",
+      "scope_summary": "Information retrieval, text mining, social media analytics, misinformation detection, LLM evaluation, and human-centered information systems.",
+      "mismatch_examples": "Descriptive social-media counts without methodological innovation or theoretical/empirical grounding.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Descriptive social-media counts without methodological innovation",
+        "theoretical/empirical grounding."
+      ],
+      "review_style_notes": "방법론 타당성, 데이터 구축 투명성, 실증 비교 및 사회적·정보학적 함의를 중점 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/information-processing-and-management/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S174847851) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "kbs",
+      "name": "Knowledge-Based Systems (KBS)",
+      "short_name": "KBS (지식시스템·응용 AI)",
+      "domain": "nlp_agent",
+      "category": "자연어처리 · 정보검색 · 웹",
+      "persona_profile": "nlp_agent",
+      "publisher": "Elsevier BV",
+      "issn": "0950-7051",
+      "scope_summary": "Knowledge representation, reasoning, knowledge graphs, intelligent agents, decision support, and hybrid neural-symbolic systems.",
+      "mismatch_examples": "Generic black-box classifiers lacking knowledge modeling, explainability, or thorough ablation evidence.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Generic black-box classifiers lacking knowledge modeling",
+        "explainability",
+        "thorough ablation evidence."
+      ],
+      "review_style_notes": "지식 표현·추론 구조의 참신성, Ablation 및 민감도 분석, 재현 가능한 코드 공개를 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/knowledge-based-systems/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S10169007) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "tacl",
+      "name": "Transactions of the Association for Computational Linguistics (TACL)",
+      "short_name": "TACL (전산언어학·LLM 최상위)",
+      "domain": "nlp_agent",
+      "category": "자연어처리 · 정보검색 · 웹",
+      "persona_profile": "nlp_agent",
+      "publisher": "Association for Computational Linguistics",
+      "issn": "2307-387X",
+      "scope_summary": "High-impact computational linguistics, language modeling, multilingual NLP, reasoning, evaluation methodology, and human-language interaction.",
+      "mismatch_examples": "Domain engineering papers lacking linguistic, modeling, or NLP evaluation depth.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Domain engineering papers lacking linguistic",
+        "modeling",
+        "NLP evaluation depth."
+      ],
+      "review_style_notes": "깊이 있는 오류·행동 분석, 통계적 검증, 재현성과 윤리·한계 명시를 엄격히 평가합니다.",
+      "author_guidelines_url": "https://transacl.org/index.php/tacl/about/submissions",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S2729999759) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "cvpr_iccv",
+      "name": "CVPR / ICCV / ECCV",
+      "short_name": "CVPR / ICCV / ECCV (컴퓨터비전 최상위)",
+      "domain": "cv_robotics",
+      "category": "컴퓨터비전 · 로보틱스",
+      "persona_profile": "cv_robotics",
+      "publisher": "IEEE / Computer Vision Foundation",
+      "issn": "",
+      "scope_summary": "Computer vision, 3D reconstruction, generative visual models, multimodal perception, video understanding, and embodied visual reasoning.",
+      "mismatch_examples": "Text-only NLP studies, pure tabular analytics, or incremental vision backbones lacking clear gains or ablations.",
+      "word_limit_min": 4500,
+      "word_limit_max": 8500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Text-only NLP studies",
+        "pure tabular analytics",
+        "incremental vision backbones lacking clear gains"
+      ],
+      "review_style_notes": "시각적 표현 혁신, 표준 벤치마크 공정 비교, 정성·실패 사례 분석 및 연산 효율(FLOPs/FPS) 검증을 중시합니다.",
+      "author_guidelines_url": "https://cvpr.thecvf.com/Conferences/Current/AuthorGuidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "CORE A* editorial rubric preset"
+    },
+    {
+      "key": "ieee_tip",
+      "name": "IEEE Transactions on Image Processing (TIP)",
+      "short_name": "IEEE TIP (영상처리·복원·압축)",
+      "domain": "cv_robotics",
+      "category": "컴퓨터비전 · 로보틱스",
+      "persona_profile": "cv_robotics",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "1057-7149",
+      "scope_summary": "Signal-level and learning-based image and video processing, restoration, compression, enhancement, computational photography, and quality assessment.",
+      "mismatch_examples": "High-level business analytics or generic deep learning pipelines without signal/image formulation rigor.",
+      "word_limit_min": 6000,
+      "word_limit_max": 11500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "High-level business analytics",
+        "generic deep learning pipelines without signal/image formulation rigor."
+      ],
+      "review_style_notes": "신호·영상 수학적 정식화, 정량 화질 지표(PSNR/SSIM/LPIPS)와 연산 복잡도 검증을 중시합니다.",
+      "author_guidelines_url": "https://signalprocessingsociety.org/publications-resources/ieee-transactions-image-processing",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4210173141) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tro",
+      "name": "IEEE Transactions on Robotics (T-RO)",
+      "short_name": "IEEE T-RO (로보틱스 최상위)",
+      "domain": "cv_robotics",
+      "category": "컴퓨터비전 · 로보틱스",
+      "persona_profile": "cv_robotics",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "1552-3098",
+      "scope_summary": "Autonomous robots, manipulation, locomotion, SLAM, motion planning, control theory, and physical-robot experimental validation.",
+      "mismatch_examples": "Simulation-only toy control experiments without physical hardware validation or rigorous real-world transfer analysis.",
+      "word_limit_min": 6500,
+      "word_limit_max": 13000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Simulation-only toy control experiments without physical hardware validation",
+        "rigorous real-world transfer analysis."
+      ],
+      "review_style_notes": "실제 로봇 하드웨어 실험 검증, 실시간성·안정성 증명 및 재현 가능한 동역학·제어 설계를 엄격히 요구합니다.",
+      "author_guidelines_url": "https://www.ieee-ras.org/publications/t-ro",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S144620930) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ijcv",
+      "name": "International Journal of Computer Vision (IJCV)",
+      "short_name": "IJCV (컴퓨터비전 저널)",
+      "domain": "cv_robotics",
+      "category": "컴퓨터비전 · 로보틱스",
+      "persona_profile": "cv_robotics",
+      "publisher": "Springer Science+Business Media",
+      "issn": "0920-5691",
+      "scope_summary": "Foundational and comprehensive research in computer vision, geometry, visual recognition, generative vision, and multimodal perception.",
+      "mismatch_examples": "Unexpanded conference papers or narrow engineering prototypes without broad cross-dataset generalization.",
+      "word_limit_min": 6500,
+      "word_limit_max": 13000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Unexpanded conference papers",
+        "narrow engineering prototypes without broad cross-dataset generalization."
+      ],
+      "review_style_notes": "기하·표현 이론의 엄밀성, 다중 데이터셋 일반화 검증 및 포괄적 실험 분석을 최우선으로 평가합니다.",
+      "author_guidelines_url": "https://link.springer.com/journal/11263/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S25538012) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "science_robotics",
+      "name": "Science Robotics",
+      "short_name": "Science Robotics (로보틱스·임바디드 AI)",
+      "domain": "cv_robotics",
+      "category": "컴퓨터비전 · 로보틱스",
+      "persona_profile": "cv_robotics",
+      "publisher": "American Association for the Advancement of Science",
+      "issn": "2470-9476",
+      "scope_summary": "Breakthrough robotic systems, bio-inspired robotics, medical and field robotics, embodied intelligence, and transformative real-world deployment.",
+      "mismatch_examples": "Incremental control tweaks or purely theoretical algorithms lacking major physical robotic demonstration.",
+      "word_limit_min": 4500,
+      "word_limit_max": 8500,
+      "abstract_word_limit": 150,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Incremental control tweaks",
+        "purely theoretical algorithms lacking major physical robotic demonstration."
+      ],
+      "review_style_notes": "혁신적 물리 시스템 실증, 광범위한 과학·공학적 파급력 및 엄격한 비교·안전성 검증을 심사합니다.",
+      "author_guidelines_url": "https://www.science.org/content/page/science-robotics-information-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4210213233) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "acm_csur",
+      "name": "ACM Computing Surveys (CSUR)",
+      "short_name": "ACM CSUR (컴퓨팅 체계적 서베이)",
+      "domain": "systems_se",
+      "category": "데이터사이언스 · 소프트웨어 · 시스템 · 보안",
+      "persona_profile": "systems_se",
+      "publisher": "Association for Computing Machinery",
+      "issn": "0360-0300",
+      "scope_summary": "Comprehensive, taxonomy-driven systematic surveys and tutorials synthesizing mature and rapidly evolving areas of computer science.",
+      "mismatch_examples": "Annotated paper lists lacking unifying taxonomy, critical synthesis, open research agenda, or transparent paper selection criteria.",
+      "word_limit_min": 8000,
+      "word_limit_max": 18000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Annotated paper lists lacking unifying taxonomy",
+        "critical synthesis",
+        "open research agenda"
+      ],
+      "review_style_notes": "체계적 문헌 선정 기준, 독창적 분류 체계(Taxonomy), 비교표의 완결성 및 향후 연구 과제의 통찰을 평가합니다.",
+      "author_guidelines_url": "https://dl.acm.org/journal/csur/author-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S157921468) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tdsc",
+      "name": "IEEE Transactions on Dependable and Secure Computing (TDSC)",
+      "short_name": "IEEE TDSC (보안·프라이버시·신뢰성)",
+      "domain": "systems_se",
+      "category": "데이터사이언스 · 소프트웨어 · 시스템 · 보안",
+      "persona_profile": "systems_se",
+      "publisher": "IEEE Computer Society",
+      "issn": "1545-5971",
+      "scope_summary": "Systems security, cryptography applications, adversarial AI robustness, privacy-preserving computation, fault tolerance, and dependable architectures.",
+      "mismatch_examples": "Security claims without a formal threat model, adaptive attacker evaluation, or overhead benchmarks.",
+      "word_limit_min": 6000,
+      "word_limit_max": 11500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Security claims without a formal threat model",
+        "adaptive attacker evaluation",
+        "overhead benchmarks."
+      ],
+      "review_style_notes": "명확한 위협 모델(Threat Model), 적응형 공격 방어 평가, 보안 증명 및 시스템 오버헤드 검증을 요구합니다.",
+      "author_guidelines_url": "https://www.computer.org/csdl/journal/tq/write-for-us/15092",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S133795288) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tkde",
+      "name": "IEEE Transactions on Knowledge and Data Engineering (TKDE)",
+      "short_name": "IEEE TKDE (데이터공학·지식그래프)",
+      "domain": "systems_se",
+      "category": "데이터사이언스 · 소프트웨어 · 시스템 · 보안",
+      "persona_profile": "systems_se",
+      "publisher": "IEEE Computer Society",
+      "issn": "1041-4347",
+      "scope_summary": "Data management, graph analytics, time-series and spatial data mining, knowledge graphs, scalable algorithms, and query optimization.",
+      "mismatch_examples": "Ad-hoc ML pipelines lacking data-engineering scalability, complexity bounds, or rigorous baseline control.",
+      "word_limit_min": 6000,
+      "word_limit_max": 11500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Ad-hoc ML pipelines lacking data-engineering scalability",
+        "complexity bounds",
+        "rigorous baseline control."
+      ],
+      "review_style_notes": "시간·공간 복잡도 분석, 대규모 확장성 실험 및 엄밀한 알고리즘 정식화를 중점 심사합니다.",
+      "author_guidelines_url": "https://www.computer.org/csdl/journal/tk/write-for-us/15089",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S30698027) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tse",
+      "name": "IEEE Transactions on Software Engineering (TSE)",
+      "short_name": "IEEE TSE (소프트웨어공학 최상위)",
+      "domain": "systems_se",
+      "category": "데이터사이언스 · 소프트웨어 · 시스템 · 보안",
+      "persona_profile": "systems_se",
+      "publisher": "IEEE Computer Society",
+      "issn": "0098-5589",
+      "scope_summary": "Software testing, verification, program analysis, AI-assisted software engineering, empirical SE, DevOps, and software reliability.",
+      "mismatch_examples": "Preliminary tool prototypes lacking threats-to-validity analysis, replication packages, or real-world repository evaluation.",
+      "word_limit_min": 7000,
+      "word_limit_max": 14000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Preliminary tool prototypes lacking threats-to-validity analysis",
+        "replication packages",
+        "real-world repository evaluation."
+      ],
+      "review_style_notes": "타당성 위협(Threats to Validity) 분석, 실제 오픈소스·산업 저장소 실증 및 복제 패키지 공개를 중시합니다.",
+      "author_guidelines_url": "https://www.computer.org/csdl/journal/ts/write-for-us/15091",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S8351582) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "kdd_www",
+      "name": "ACM SIGKDD / The Web Conference (WWW)",
+      "short_name": "KDD / WWW (데이터마이닝·그래프·웹)",
+      "domain": "systems_se",
+      "category": "데이터사이언스 · 소프트웨어 · 시스템 · 보안",
+      "persona_profile": "systems_se",
+      "publisher": "Association for Computing Machinery (ACM)",
+      "issn": "",
+      "scope_summary": "Large-scale data mining, graph learning, spatio-temporal analytics, web systems, online experimentation, and industrial deployment.",
+      "mismatch_examples": "Small-scale lab datasets lacking scalability analysis, deployment validation, or strong modern baselines.",
+      "word_limit_min": 4500,
+      "word_limit_max": 9000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Small-scale lab datasets lacking scalability analysis",
+        "deployment validation",
+        "strong modern baselines."
+      ],
+      "review_style_notes": "대규모 데이터 확장성, 실서비스 배포·온라인 검증 근거 및 공정한 벤치마크 비교를 중시합니다.",
+      "author_guidelines_url": "https://kdd.org/",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "CORE A* editorial rubric preset"
+    },
+    {
+      "key": "vldb_sigmod",
+      "name": "PVLDB / ACM SIGMOD",
+      "short_name": "VLDB / SIGMOD (데이터베이스·시스템)",
+      "domain": "systems_se",
+      "category": "데이터사이언스 · 소프트웨어 · 시스템 · 보안",
+      "persona_profile": "systems_se",
+      "publisher": "Association for Computing Machinery",
+      "issn": "2150-8097",
+      "scope_summary": "Database internals, distributed storage, vector and hybrid query engines, stream processing, transaction management, and data systems.",
+      "mismatch_examples": "Application-level SQL usage or pure ML model tweaks without database systems or query-execution novelty.",
+      "word_limit_min": 5500,
+      "word_limit_max": 11000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Application-level SQL usage",
+        "pure ML model tweaks without database systems",
+        "query-execution novelty."
+      ],
+      "review_style_notes": "시스템 아키텍처 설계, 처리량·지연시간 마이크로벤치마크 및 장애·동시성 검증을 엄격히 요구합니다.",
+      "author_guidelines_url": "https://vldb.org/pvldb/",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4210226185) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "comms_eng",
+      "name": "Communications Engineering",
+      "short_name": "Communications Engineering (네이처 공학)",
+      "domain": "nature_multidisciplinary",
+      "category": "종합 과학 · 융합 최상위",
+      "persona_profile": "nature_multidisciplinary",
+      "publisher": "Springer Science+Business Media",
+      "issn": "2731-3395",
+      "scope_summary": "Significant engineering breakthroughs across civil, mechanical, electrical, energy, robotics, and computational engineering with rigorous validation.",
+      "mismatch_examples": "Routine simulations without validation against physical data, uncertainty quantification, or clear engineering significance.",
+      "word_limit_min": 4000,
+      "word_limit_max": 8000,
+      "abstract_word_limit": 200,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Routine simulations without validation against physical data",
+        "uncertainty quantification",
+        "clear engineering significance."
+      ],
+      "review_style_notes": "실증적 공학 검증, 불확실성 정량화, 재현성 체크리스트 및 비전공 공학자도 이해 가능한 서술을 중시합니다.",
+      "author_guidelines_url": "https://www.nature.com/commseng/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4387280558) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "nature_comm",
+      "name": "Nature Communications",
+      "short_name": "Nature Communications (다학제 고임팩트 과학)",
+      "domain": "nature_multidisciplinary",
+      "category": "종합 과학 · 융합 최상위",
+      "persona_profile": "nature_multidisciplinary",
+      "publisher": "Nature Portfolio",
+      "issn": "2041-1723",
+      "scope_summary": "High-impact multidisciplinary advances across natural, applied, urban, energy, health, and computational sciences with broad significance to specialists and general scientists, mechanistic insight, large-scale empirical validation, and publication-grade figures.",
+      "mismatch_examples": "Narrow single-city engineering case studies lacking generalizable scientific insight, purely incremental 1-2% ML benchmark tweaks, or routine software implementation notes.",
+      "word_limit_min": 3500,
+      "word_limit_max": 6000,
+      "abstract_word_limit": 200,
+      "criteria_weights": {
+        "novelty": 0.3,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Narrow single-city engineering case studies lacking generalizable scientific insight",
+        "purely incremental 1-2% ML benchmark tweaks",
+        "or routine software implementation notes"
+      ],
+      "review_style_notes": "범학문적 과학 파급력, 일반 과학자 대상 가독성, 메커니즘 규명과 대규모 실증 데이터 완성도를 최우선 심사합니다.",
+      "author_guidelines_url": "https://www.nature.com/ncomms/authors/submit",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "pnas",
+      "name": "Proceedings of the National Academy of Sciences (PNAS)",
+      "short_name": "PNAS (미국국립과학원회보)",
+      "domain": "nature_multidisciplinary",
+      "category": "종합 과학 · 융합 최상위",
+      "persona_profile": "nature_multidisciplinary",
+      "publisher": "National Academy of Sciences",
+      "issn": "0027-8424",
+      "scope_summary": "High-significance biological, physical, social, and computational science discoveries communicated concisely to a broad scientific readership.",
+      "mismatch_examples": "Overly long technical reports exceeding strict length limits or lacking Significance Statement impact.",
+      "word_limit_min": 3500,
+      "word_limit_max": 6000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Overly long technical reports exceeding strict length limits",
+        "lacking Significance Statement impact."
+      ],
+      "review_style_notes": "엄격한 분량 제한 준수, Significance Statement의 설득력, 다학제 파급력과 통계적 엄밀성을 중점 심사합니다.",
+      "author_guidelines_url": "https://www.pnas.org/author-center/submitting-your-manuscript",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S125754415) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "science_adv",
+      "name": "Science Advances",
+      "short_name": "Science Advances (종합과학 최상위)",
+      "domain": "nature_multidisciplinary",
+      "category": "종합 과학 · 융합 최상위",
+      "persona_profile": "nature_multidisciplinary",
+      "publisher": "American Association for the Advancement of Science",
+      "issn": "2375-2548",
+      "scope_summary": "High-impact multidisciplinary advances across physical, life, social, environmental, computational, and engineering sciences of broad scientific interest.",
+      "mismatch_examples": "Incremental engineering optimizations of interest only to a narrow subfield.",
+      "word_limit_min": 4500,
+      "word_limit_max": 9000,
+      "abstract_word_limit": 160,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Incremental engineering optimizations of interest only to a narrow subfield."
+      ],
+      "review_style_notes": "학제 간 보편적 과학적 돌파구, 명확한 메커니즘 규명, 데이터·코드 완전 공개와 간결한 논증 구조를 중시합니다.",
+      "author_guidelines_url": "https://www.science.org/content/page/science-advances-information-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S2737427234) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "scientific_data",
+      "name": "Scientific Data",
+      "short_name": "Scientific Data (네이처 데이터셋 저널)",
+      "domain": "nature_multidisciplinary",
+      "category": "종합 과학 · 융합 최상위",
+      "persona_profile": "nature_multidisciplinary",
+      "publisher": "Nature Portfolio",
+      "issn": "2052-4463",
+      "scope_summary": "Peer-reviewed Data Descriptors documenting scientifically valuable, FAIR-compliant, openly archived datasets and technical validation protocols.",
+      "mismatch_examples": "Private or access-restricted datasets, missing persistent DOI repository links, or hypothesis-testing research articles without open data value.",
+      "word_limit_min": 3000,
+      "word_limit_max": 6500,
+      "abstract_word_limit": 170,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Private",
+        "access-restricted datasets",
+        "missing persistent DOI repository links"
+      ],
+      "review_style_notes": "FAIR 원칙 준수, 영구 저장소(Zenodo/Figshare 등) 공개 여부, Technical Validation의 엄밀성과 재사용성을 심사합니다.",
+      "author_guidelines_url": "https://www.nature.com/sdata/publish/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S2607323502) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "cor",
+      "name": "Computers & Operations Research (COR)",
+      "short_name": "Computers & OR (조합최적화·메타휴리스틱)",
+      "domain": "or_optimization",
+      "category": "산업공학 · 운용과학 · 경영과학",
+      "persona_profile": "or_optimization",
+      "publisher": "Elsevier BV",
+      "issn": "0305-0548",
+      "scope_summary": "Computational optimization, combinatorial optimization, vehicle routing, scheduling, network design, matheuristics, metaheuristics, branch-and-bound, and high-performance algorithmic solvers for complex operational problems.",
+      "mismatch_examples": "Pure text generation or NLP prompting papers, qualitative management surveys without algorithms, or purely conceptual frameworks lacking computational experiments.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.35,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure text generation or NLP prompting papers",
+        "qualitative management surveys without algorithms",
+        "or purely conceptual frameworks lacking computational experiments"
+      ],
+      "review_style_notes": "조합최적화 문제 정식화, 메타휴리스틱·매트휴리스틱·정해법의 연산 속도 및 해 품질(Optimality Gap) 실증을 최우선 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/computers-and-operations-research",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ejor",
+      "name": "European Journal of Operational Research (EJOR)",
+      "short_name": "EJOR (운용과학·수리최적화·의사결정)",
+      "domain": "or_optimization",
+      "category": "산업공학 · 운용과학 · 경영과학",
+      "persona_profile": "or_optimization",
+      "publisher": "Elsevier BV",
+      "issn": "0377-2217",
+      "scope_summary": "Operational research methodology and applications, mathematical programming (MILP/MINLP), stochastic and robust optimization, branch-and-price/cut exact algorithms, supply chain and scheduling models, queuing, and decision analysis.",
+      "mismatch_examples": "Pure LLM prompting evaluations, qualitative policy commentaries without OR modeling, or routine black-box ML benchmarks lacking optimization or decision-theoretic rigor.",
+      "word_limit_min": 6500,
+      "word_limit_max": 11500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.35,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure LLM prompting evaluations",
+        "qualitative policy commentaries without OR modeling",
+        "or routine black-box ML benchmarks lacking optimization or decision-theoretic rigor"
+      ],
+      "review_style_notes": "수리계획 정식화, 정해법·분해 알고리즘의 이론적·계산적 우위, 대규모 인스턴스 벤치마크와 경영 의사결정 통찰을 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/european-journal-of-operational-research",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ijpe",
+      "name": "International Journal of Production Economics (IJPE)",
+      "short_name": "IJPE (생산·공급망·산업공학)",
+      "domain": "or_optimization",
+      "category": "산업공학 · 운용과학 · 경영과학",
+      "persona_profile": "or_optimization",
+      "publisher": "Elsevier BV",
+      "issn": "0925-5273",
+      "scope_summary": "Manufacturing, supply chain coordination, inventory and production planning, circular economy operations, and engineering-economics interfaces.",
+      "mismatch_examples": "Pure mathematical exercises disconnected from production economics, industrial cost structures, or operational decisions.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Pure mathematical exercises disconnected from production economics",
+        "industrial cost structures",
+        "operational decisions."
+      ],
+      "review_style_notes": "생산·공급망 의사결정 모형의 현실 정합성, 민감도 분석 및 경영·경제적 시사점을 중점 평가합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/international-journal-of-production-economics/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S184816971) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "management_science",
+      "name": "Management Science",
+      "short_name": "Management Science (경영과학 최상위)",
+      "domain": "or_optimization",
+      "category": "산업공학 · 운용과학 · 경영과학",
+      "persona_profile": "or_optimization",
+      "publisher": "Institute for Operations Research and the Management Sciences",
+      "issn": "0025-1909",
+      "scope_summary": "Rigorous analytical, empirical, and data-driven management research across operations, analytics, finance, IS, strategy, and decision sciences.",
+      "mismatch_examples": "Pure engineering optimization lacking economic/managerial mechanisms, identification strategy, or replication materials.",
+      "word_limit_min": 7000,
+      "word_limit_max": 13500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Pure engineering optimization lacking economic/managerial mechanisms",
+        "identification strategy",
+        "replication materials."
+      ],
+      "review_style_notes": "인과식별·이론 모형의 엄밀성, 경영적 통찰의 보편성 및 INFORMS 데이터·코드 공개 정책 준수를 중시합니다.",
+      "author_guidelines_url": "https://pubsonline.informs.org/page/mnsc/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S33323087) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "omega",
+      "name": "Omega (The International Journal of Management Science)",
+      "short_name": "Omega (경영과학·운영관리·성과평가)",
+      "domain": "or_optimization",
+      "category": "산업공학 · 운용과학 · 경영과학",
+      "persona_profile": "or_optimization",
+      "publisher": "Elsevier BV",
+      "issn": "0305-0483",
+      "scope_summary": "Management science, operations management, supply chain coordination, data envelopment analysis (DEA), multi-criteria decision making, service operations, revenue management, and high-impact empirical or analytical managerial decision frameworks.",
+      "mismatch_examples": "Low-level neural architecture tweaks without managerial decision relevance, pure LLM reasoning puzzles, or hardware sensor papers unrelated to management science.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.35,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Low-level neural architecture tweaks without managerial decision relevance",
+        "pure LLM reasoning puzzles",
+        "or hardware sensor papers unrelated to management science"
+      ],
+      "review_style_notes": "경영과학·운영관리 모델의 실무 파급력, 명확한 관리적 시사점(Managerial Insights), 엄밀한 실증·수리 분석을 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/omega",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "operations_research",
+      "name": "Operations Research",
+      "short_name": "Operations Research (OR 최상위)",
+      "domain": "or_optimization",
+      "category": "산업공학 · 운용과학 · 경영과학",
+      "persona_profile": "or_optimization",
+      "publisher": "Institute for Operations Research and the Management Sciences",
+      "issn": "0030-364X",
+      "scope_summary": "Foundational mathematical optimization, stochastic modeling, revenue management, queueing, algorithms, and high-impact operational practice.",
+      "mismatch_examples": "Ad-hoc metaheuristics without theoretical guarantees, exact bounds, or substantive managerial insight.",
+      "word_limit_min": 7000,
+      "word_limit_max": 13500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Ad-hoc metaheuristics without theoretical guarantees",
+        "exact bounds",
+        "substantive managerial insight."
+      ],
+      "review_style_notes": "수학적 정리·증명 수준, 정확 해법 또는 이론적 성능 보장, 현실 운영 통찰을 최상위 기준으로 심사합니다.",
+      "author_guidelines_url": "https://pubsonline.informs.org/page/opre/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S125775545) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tits",
+      "name": "IEEE Transactions on Intelligent Transportation Systems (IEEE T-ITS)",
+      "short_name": "IEEE T-ITS (지능형 교통·센싱·제어)",
+      "domain": "traffic_its",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "traffic_its",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "1524-9050",
+      "scope_summary": "Design, analysis, and control of intelligent transportation systems (ITS), autonomous driving perception and motion planning, V2X communication, sensor fusion, traffic prediction, and safety-critical cyber-physical mobility engineering.",
+      "mismatch_examples": "Pure NLP prompting benchmarks, non-engineering transport policy opinion essays, or wet-lab biomedical studies unrelated to transportation engineering.",
+      "word_limit_min": 6000,
+      "word_limit_max": 9500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.3,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure NLP prompting benchmarks",
+        "non-engineering transport policy opinion essays",
+        "or wet-lab biomedical studies unrelated to transportation engineering"
+      ],
+      "review_style_notes": "자율주행 인지·제어·V2X 통신의 공학적 정밀성, 실시간성, 안전성 검증과 IEEE 표준 수식·실험 엄밀성을 중시합니다.",
+      "author_guidelines_url": "https://ieeexplore.ieee.org/xpl/RecentIssue.jsp?punumber=6979",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "tr_part_a",
+      "name": "Transportation Research Part A: Policy and Practice",
+      "short_name": "TR Part A (교통 정책·형평성·실무)",
+      "domain": "policy_governance",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "policy_governance",
+      "publisher": "Elsevier BV",
+      "issn": "0965-8564",
+      "scope_summary": "Transport policy design, public investment appraisal, pricing and regulation, mobility equity, public transit and demand-responsive transport (DRT) governance, travel behavior analysis, and socioeconomic impacts.",
+      "mismatch_examples": "Pure neural architecture papers, low-level vehicle control without policy analysis, or NLP/LLM benchmarks unrelated to transport systems and society.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.2,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure neural architecture papers",
+        "low-level vehicle control without policy analysis",
+        "or NLP/LLM benchmarks unrelated to transport systems and society"
+      ],
+      "review_style_notes": "교통 정책·요금·규제 효과, 이동 형평성, 대중교통·DRT 거버넌스 및 실무 의사결정 근거를 중점 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-a-policy-and-practice",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "tr_part_b",
+      "name": "Transportation Research Part B: Methodological",
+      "short_name": "TR Part B (교통 수리이론·네트워크 균형)",
+      "domain": "traffic_its",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "traffic_its",
+      "publisher": "Elsevier BV",
+      "issn": "0191-2615",
+      "scope_summary": "Rigorous mathematical and methodological foundations of transportation science, traffic flow theory, dynamic traffic assignment, network equilibrium, stochastic modeling, and exact mathematical programming formulations with proofs.",
+      "mismatch_examples": "Purely empirical surveys without methodological contribution, routine heuristic engineering without mathematical formulation, or general NLP/CV papers.",
+      "word_limit_min": 7000,
+      "word_limit_max": 12000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.3,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Purely empirical surveys without methodological contribution",
+        "routine heuristic engineering without mathematical formulation",
+        "or general NLP/CV papers"
+      ],
+      "review_style_notes": "교통류 수리 이론, 네트워크 균형·동적 통행배정, 엄밀한 수학적 정식화와 증명 및 정해법 기여를 최우선 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-b-methodological",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "tr_part_c",
+      "name": "Transportation Research Part C: Emerging Technologies",
+      "short_name": "TR Part C (자율주행·ITS·교통 AI)",
+      "domain": "traffic_its",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "traffic_its",
+      "publisher": "Elsevier BV",
+      "issn": "0968-090X",
+      "scope_summary": "Emerging transportation technologies including connected and autonomous vehicles (CAV), intelligent transportation systems (ITS), traffic control via RL or deep learning, shared mobility algorithms, V2X sensing, and data-driven mobility modeling.",
+      "mismatch_examples": "Pure NLP or text-only LLM benchmarks unrelated to transportation, pure environmental policy without emerging transport technology, or non-mobility wet-lab biology.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.3,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure NLP or text-only LLM benchmarks unrelated to transportation",
+        "pure environmental policy without emerging transport technology",
+        "or non-mobility wet-lab biology"
+      ],
+      "review_style_notes": "자율주행·ITS·모빌리티 신기술의 알고리즘 독창성, 교통 시뮬레이션·실데이터 검증, 연산 효율성을 집중 평가합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-c-emerging-technologies",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "tr_part_d",
+      "name": "Transportation Research Part D: Transport and Environment",
+      "short_name": "TR Part D (친환경 교통·EV·탄소배출)",
+      "domain": "urban_environment",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "urban_environment",
+      "publisher": "Elsevier BV",
+      "issn": "1361-9209",
+      "scope_summary": "Environmental impacts of transportation systems, greenhouse gas and air pollutant emissions, electric vehicle (EV) adoption and charging infrastructure environmental assessment, life-cycle assessment (LCA), clean fuels, and sustainable transport policy.",
+      "mismatch_examples": "Pure NLP or abstract machine learning papers without transport environmental analysis, or pure traffic control papers that do not measure emissions, energy, or environmental impact.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.2,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure NLP or abstract machine learning papers without transport environmental analysis",
+        "or pure traffic control papers that do not measure emissions",
+        "energy",
+        "or environmental impact"
+      ],
+      "review_style_notes": "교통 부문 탄소·대기오염 감축 효과, 전기차 전환·충전 환경성, 전과정평가 및 친환경 정책 함의를 집중 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-d-transport-and-environment",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "tr_part_e",
+      "name": "Transportation Research Part E: Logistics and Transportation Review",
+      "short_name": "TR Part E (물류·공급망·경로 최적화)",
+      "domain": "or_optimization",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "or_optimization",
+      "publisher": "Elsevier BV",
+      "issn": "1366-5545",
+      "scope_summary": "Logistics, supply chain management (SCM), freight transport, vehicle routing problems (VRP), mixed-integer optimization (MILP), fleet scheduling, maritime and aviation logistics, and managerial operational decision models.",
+      "mismatch_examples": "Pure language model prompting, urban sociology surveys without logistics operations, or traffic signal control unrelated to freight, fleet routing, or supply chains.",
+      "word_limit_min": 6500,
+      "word_limit_max": 11000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.35,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure language model prompting",
+        "urban sociology surveys without logistics operations",
+        "or traffic signal control unrelated to freight",
+        "fleet routing",
+        "or supply chains"
+      ],
+      "review_style_notes": "화물·차량 경로 수리 모형(MILP/VRP), 대규모 해법 알고리즘 성능, 물류 운영 경제성과 관리적 시사점을 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-e-logistics-and-transportation-review",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "transportation_science",
+      "name": "Transportation Science",
+      "short_name": "Transportation Science (교통·물류 OR 최상위)",
+      "domain": "traffic_its",
+      "category": "교통 · 모빌리티 · 물류",
+      "persona_profile": "or_optimization",
+      "publisher": "Institute for Operations Research and the Management Sciences",
+      "issn": "0041-1655",
+      "scope_summary": "Exact and matheuristic optimization, network equilibrium, vehicle routing, freight logistics, shared mobility, and mathematical transportation modeling.",
+      "mismatch_examples": "Descriptive policy surveys or unbenchmarked black-box predictors without rigorous network or optimization methodology.",
+      "word_limit_min": 6500,
+      "word_limit_max": 12000,
+      "abstract_word_limit": 300,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Descriptive policy surveys",
+        "unbenchmarked black-box predictors without rigorous network",
+        "optimization methodology."
+      ],
+      "review_style_notes": "수리정식화·정확 해법(Branch-and-Price 등), 표준 인스턴스 계산 실험 및 교통·물류 운영 통찰을 엄격히 심사합니다.",
+      "author_guidelines_url": "https://pubsonline.informs.org/page/trsc/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S130252234) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ceus",
+      "name": "Computers, Environment and Urban Systems (CEUS)",
+      "short_name": "CEUS (도시공간정보·GIS·어반 AI)",
+      "domain": "urban_environment",
+      "category": "도시 · 환경 · 지속가능성",
+      "persona_profile": "urban_environment",
+      "publisher": "Elsevier BV",
+      "issn": "0198-9715",
+      "scope_summary": "Urban informatics, GeoAI, spatial analytics, human mobility sensing, digital twins, and computational modeling of urban environments.",
+      "mismatch_examples": "Non-spatial ML models or purely descriptive GIS maps without methodological or urban-theoretic advancement.",
+      "word_limit_min": 5500,
+      "word_limit_max": 9500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Non-spatial ML models",
+        "purely descriptive GIS maps without methodological",
+        "urban-theoretic advancement."
+      ],
+      "review_style_notes": "공간자기상관·지리적 일반화 검증, 도시 데이터 편향 통제 및 GeoAI 방법론 기여를 중점 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/computers-environment-and-urban-systems/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S60115552) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "est",
+      "name": "Environmental Science & Technology (ES&T)",
+      "short_name": "ES&T (환경과학·공학 최상위)",
+      "domain": "urban_environment",
+      "category": "도시 · 환경 · 지속가능성",
+      "persona_profile": "urban_environment",
+      "publisher": "American Chemical Society",
+      "issn": "0013-936X",
+      "scope_summary": "Environmental chemistry, air and water quality, lifecycle assessment, climate mitigation, pollution transport, and quantitative environmental engineering.",
+      "mismatch_examples": "Generic urban planning essays lacking quantitative environmental mechanisms, measurements, or uncertainty bounds.",
+      "word_limit_min": 4500,
+      "word_limit_max": 7500,
+      "abstract_word_limit": 200,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Generic urban planning essays lacking quantitative environmental mechanisms",
+        "measurements",
+        "uncertainty bounds."
+      ],
+      "review_style_notes": "정량 환경 메커니즘 규명, 측정·QA/QC 엄밀성, 불확실성 분석 및 7,000단어 상당 분량 제한을 엄격히 적용합니다.",
+      "author_guidelines_url": "https://publish.acs.org/publish/author_guidelines?coden=esthag",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S13479253) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "jclp",
+      "name": "Journal of Cleaner Production (JCLP)",
+      "short_name": "Journal of Cleaner Production (청정생산·LCA·순환경제)",
+      "domain": "urban_environment",
+      "category": "도시 · 환경 · 지속가능성",
+      "persona_profile": "urban_environment",
+      "publisher": "Elsevier BV",
+      "issn": "0959-6526",
+      "scope_summary": "Cleaner production, circular economy, industrial ecology, life-cycle assessment (LCA), carbon footprint mitigation, green supply chains, sustainable consumption, and environmental management across industry and cities.",
+      "mismatch_examples": "Pure language model architecture papers, abstract optimization benchmarks without sustainability or environmental metrics, or low-level signal control without emission/resource impact.",
+      "word_limit_min": 6500,
+      "word_limit_max": 11000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.2,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure language model architecture papers",
+        "abstract optimization benchmarks without sustainability or environmental metrics",
+        "or low-level signal control without emission/resource impact"
+      ],
+      "review_style_notes": "전과정평가(LCA), 탄소·자원 감축 정량화, 순환경제 및 친환경 생산·공급망 전환의 실증적 기여를 중점 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/journal-of-cleaner-production",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "rser",
+      "name": "Renewable and Sustainable Energy Reviews (RSER)",
+      "short_name": "RSER (재생에너지·지속가능성 리뷰)",
+      "domain": "energy_grid",
+      "category": "도시 · 환경 · 지속가능성",
+      "persona_profile": "energy_grid",
+      "publisher": "Elsevier BV",
+      "issn": "1364-0321",
+      "scope_summary": "Critical systematic reviews, technology-policy syntheses, and original cross-cutting analyses on renewable energy, decarbonization, and energy transitions.",
+      "mismatch_examples": "Superficial literature summaries without PRISMA/systematic methodology, quantitative synthesis, or critical research gaps.",
+      "word_limit_min": 7000,
+      "word_limit_max": 14000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Superficial literature summaries without PRISMA/systematic methodology",
+        "quantitative synthesis",
+        "critical research gaps."
+      ],
+      "review_style_notes": "체계적 문헌고찰 프로토콜, 정량 메타비교 및 탈탄소·에너지 전환 정책·기술 통합 통찰을 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/renewable-and-sustainable-energy-reviews/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S68497187) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "scs",
+      "name": "Sustainable Cities and Society (SCS)",
+      "short_name": "Sustainable Cities and Society (스마트시티·도시 탈탄소)",
+      "domain": "urban_environment",
+      "category": "도시 · 환경 · 지속가능성",
+      "persona_profile": "urban_environment",
+      "publisher": "Elsevier BV",
+      "issn": "2210-6707",
+      "scope_summary": "Sustainable smart cities, urban decarbonization, climate-resilient urban infrastructure, integrated urban energy and EV charging planning, sustainable urban mobility, building-grid-transport coupling, and empirical urban policy.",
+      "mismatch_examples": "Abstract NLP benchmarks, pure theoretical math without urban sustainability relevance, or isolated vehicle control papers disconnected from city-scale sustainability or resilience.",
+      "word_limit_min": 6000,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.2,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Abstract NLP benchmarks",
+        "pure theoretical math without urban sustainability relevance",
+        "or isolated vehicle control papers disconnected from city-scale sustainability or resilience"
+      ],
+      "review_style_notes": "도시 규모 탈탄소화, 기후 회복탄력성, 스마트시티 에너지·모빌리티 통합 계획과 실증적 도시 정책 가치를 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/sustainable-cities-and-society",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "water_research",
+      "name": "Water Research",
+      "short_name": "Water Research (수자원·수처리 최상위)",
+      "domain": "urban_environment",
+      "category": "도시 · 환경 · 지속가능성",
+      "persona_profile": "urban_environment",
+      "publisher": "Elsevier BV",
+      "issn": "0043-1354",
+      "scope_summary": "Water quality, wastewater treatment, urban hydrology, water infrastructure resilience, microbial safety, and quantitative water management.",
+      "mismatch_examples": "Routine local monitoring datasets lacking mechanistic insight, transferable methodology, or statistical validation.",
+      "word_limit_min": 5000,
+      "word_limit_max": 9000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Routine local monitoring datasets lacking mechanistic insight",
+        "transferable methodology",
+        "statistical validation."
+      ],
+      "review_style_notes": "수질·수문 메커니즘 규명, 대조군·재현 실험 설계 및 현장 적용 가능성을 최우선으로 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/water-research/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S52566953) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "applied_energy",
+      "name": "Applied Energy",
+      "short_name": "Applied Energy (전력·EV 에너지 시스템)",
+      "domain": "energy_grid",
+      "category": "에너지 · 전력 · 제어공학",
+      "persona_profile": "energy_grid",
+      "publisher": "Elsevier BV",
+      "issn": "0306-2619",
+      "scope_summary": "Energy conversion and management, power grid integration of renewables, EV charging energy management (V2G), thermal-electric storage optimization, decarbonization engineering, and techno-economic energy system modeling.",
+      "mismatch_examples": "Pure NLP or text reasoning papers, pure traffic intersection control without energy modeling, or social surveys lacking quantitative energy system analysis.",
+      "word_limit_min": 6500,
+      "word_limit_max": 12000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.3,
+        "empirical_rigor": 0.3,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "Pure NLP or text reasoning papers",
+        "pure traffic intersection control without energy modeling",
+        "or social surveys lacking quantitative energy system analysis"
+      ],
+      "review_style_notes": "전력·열 에너지 시스템 효율, 재생에너지·전기차 V2G 통합 최적화, 기술경제성(TEA) 검증을 집중 평가합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/applied-energy",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "automatica",
+      "name": "Automatica",
+      "short_name": "Automatica (제어이론 최상위)",
+      "domain": "energy_grid",
+      "category": "에너지 · 전력 · 제어공학",
+      "persona_profile": "cv_robotics",
+      "publisher": "Elsevier BV",
+      "issn": "0005-1098",
+      "scope_summary": "Control theory, nonlinear and stochastic systems, system identification, distributed and model predictive control, and cyber-physical control.",
+      "mismatch_examples": "Empirical RL controllers lacking Lyapunov stability, recursive feasibility, or formal robustness proofs.",
+      "word_limit_min": 5500,
+      "word_limit_max": 11000,
+      "abstract_word_limit": 200,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Empirical RL controllers lacking Lyapunov stability",
+        "recursive feasibility",
+        "formal robustness proofs."
+      ],
+      "review_style_notes": "안정성·수렴성·강인성에 대한 완전한 수학적 증명과 가정의 현실 타당성을 최우선으로 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/automatica/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S51360982) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "energy",
+      "name": "Energy",
+      "short_name": "Energy (에너지공학·시스템)",
+      "domain": "energy_grid",
+      "category": "에너지 · 전력 · 제어공학",
+      "persona_profile": "energy_grid",
+      "publisher": "Elsevier BV",
+      "issn": "0360-5442",
+      "scope_summary": "Energy systems analysis, thermal and power engineering, energy storage, demand response, sector coupling, and techno-economic optimization.",
+      "mismatch_examples": "Purely descriptive national statistics or black-box load forecasts lacking thermodynamic or energy-system modeling depth.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely descriptive national statistics",
+        "black-box load forecasts lacking thermodynamic",
+        "energy-system modeling depth."
+      ],
+      "review_style_notes": "물리·열역학 정합성, 기술경제성(LCOE/NPV) 및 시나리오 민감도 분석을 엄격히 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/energy/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S2497375143) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tii",
+      "name": "IEEE Transactions on Industrial Informatics (TII)",
+      "short_name": "IEEE TII (산업정보·스마트제조)",
+      "domain": "energy_grid",
+      "category": "에너지 · 전력 · 제어공학",
+      "persona_profile": "systems_se",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "1551-3203",
+      "scope_summary": "Industrial cyber-physical systems, edge/IIoT intelligence, fault diagnosis, predictive maintenance, digital twins, and smart manufacturing.",
+      "mismatch_examples": "Generic ML papers without industrial constraints, real-time latency validation, or physical/industrial testbed data.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Generic ML papers without industrial constraints",
+        "real-time latency validation",
+        "physical/industrial testbed data."
+      ],
+      "review_style_notes": "산업 현장 데이터·테스트베드 실증, 실시간 지연·신뢰성 분석 및 공학적 적용성을 중시합니다.",
+      "author_guidelines_url": "https://www.ieee-ies.org/pubs/transactions-on-industrial-informatics",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S184777250) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tps",
+      "name": "IEEE Transactions on Power Systems (TPWRS)",
+      "short_name": "IEEE TPWRS (전력계통 최상위)",
+      "domain": "energy_grid",
+      "category": "에너지 · 전력 · 제어공학",
+      "persona_profile": "energy_grid",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "0885-8950",
+      "scope_summary": "Power system planning, optimal power flow, stability, electricity markets, renewable grid integration, and bulk transmission operation.",
+      "mismatch_examples": "Simplified DC-only toy networks lacking AC power-flow feasibility, IEEE test-bus validation, or scalability checks.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Simplified DC-only toy networks lacking AC power-flow feasibility",
+        "IEEE test-bus validation",
+        "scalability checks."
+      ],
+      "review_style_notes": "AC 조류·계통 제약 충족, IEEE 표준 계통(39/118-bus 등) 검증 및 계산 확장성을 중점 심사합니다.",
+      "author_guidelines_url": "https://ieee-pes.org/publications/transactions-on-power-systems/",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S201921491) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_tsg",
+      "name": "IEEE Transactions on Smart Grid (IEEE TSG)",
+      "short_name": "IEEE TSG (스마트그리드·배전·V2G)",
+      "domain": "energy_grid",
+      "category": "에너지 · 전력 · 제어공학",
+      "persona_profile": "energy_grid",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "1949-3053",
+      "scope_summary": "Smart grid architectures, distribution network optimization, microgrid control, distributed energy resources (DER), demand response, EV-to-grid (V2G) coordination, power system resilience, and grid cyber-physical security.",
+      "mismatch_examples": "General NLP or computer vision benchmarks, urban sociology surveys without power system modeling, or standalone vehicle routing ignoring electrical grid constraints.",
+      "word_limit_min": 5500,
+      "word_limit_max": 9000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.2,
+        "methodology": 0.3,
+        "empirical_rigor": 0.3,
+        "clarity": 0.1,
+        "reproducibility": 0.1
+      },
+      "desk_reject_triggers": [
+        "General NLP or computer vision benchmarks",
+        "urban sociology surveys without power system modeling",
+        "or standalone vehicle routing ignoring electrical grid constraints"
+      ],
+      "review_style_notes": "배전망 조류·전압 제약 반영, 마이크로그리드·V2G 제어 안정성, 전력계통 표준 테스트 피더 실증을 중점 평가합니다.",
+      "author_guidelines_url": "https://ieeexplore.ieee.org/xpl/RecentIssue.jsp?punumber=5165411",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified metadata + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ieee_jbhi",
+      "name": "IEEE Journal of Biomedical and Health Informatics (JBHI)",
+      "short_name": "IEEE JBHI (생체의료정보공학)",
+      "domain": "biomed_health",
+      "category": "의생명 · 디지털 헬스",
+      "persona_profile": "biomed_health",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "issn": "2168-2194",
+      "scope_summary": "Biomedical signal and imaging informatics, physiological sensing, multimodal clinical AI, health IoT, and interpretable diagnostic systems.",
+      "mismatch_examples": "Patient-level data leakage in train/test splits or unvalidated black-box classifiers lacking clinical baselines.",
+      "word_limit_min": 5000,
+      "word_limit_max": 9500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Patient-level data leakage in train/test splits",
+        "unvalidated black-box classifiers lacking clinical baselines."
+      ],
+      "review_style_notes": "환자 단위 분할(Data Leakage 방지), 생체신호·의료영상 방법론 엄밀성 및 임상 해석 가능성을 심사합니다.",
+      "author_guidelines_url": "https://www.embs.org/jbhi/",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S2495854775) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "jamia",
+      "name": "Journal of the American Medical Informatics Association (JAMIA)",
+      "short_name": "JAMIA (의료정보학 최상위)",
+      "domain": "biomed_health",
+      "category": "의생명 · 디지털 헬스",
+      "persona_profile": "biomed_health",
+      "publisher": "Oxford University Press",
+      "issn": "1067-5027",
+      "scope_summary": "Clinical and translational informatics, electronic health records (EHR), clinical NLP, health IT evaluation, interoperability, and patient safety.",
+      "mismatch_examples": "Generic computer science models tested on synthetic health tables without EHR workflow or informatics grounding.",
+      "word_limit_min": 3500,
+      "word_limit_max": 5500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Generic computer science models tested on synthetic health tables without EHR workflow",
+        "informatics grounding."
+      ],
+      "review_style_notes": "EHR 데이터 누수 방지, 임상 정보학 기여도, 인간공학적 수용성과 엄격한 4,000단어 내외 분량 준수를 중시합니다.",
+      "author_guidelines_url": "https://academic.oup.com/jamia/pages/General_Instructions",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S129839026) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "lancet_digital_health",
+      "name": "The Lancet Digital Health",
+      "short_name": "Lancet Digital Health (디지털 헬스 최상위)",
+      "domain": "biomed_health",
+      "category": "의생명 · 디지털 헬스",
+      "persona_profile": "biomed_health",
+      "publisher": "Elsevier BV",
+      "issn": "2589-7500",
+      "scope_summary": "Clinically validated digital health, medical AI, population health analytics, diagnostic algorithms, and real-world clinical decision support.",
+      "mismatch_examples": "Single-center retrospective models lacking external cohort validation, calibration, clinical utility, or equity/bias audits.",
+      "word_limit_min": 3500,
+      "word_limit_max": 5000,
+      "abstract_word_limit": 300,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Single-center retrospective models lacking external cohort validation",
+        "calibration",
+        "clinical utility"
+      ],
+      "review_style_notes": "외부 코호트 검증, 보정(Calibration)·임상 유용성(DCA), 하위집단 공정성 및 TRIPOD-AI 보고 지침 준수를 엄격히 심사합니다.",
+      "author_guidelines_url": "https://www.thelancet.com/journals/landig/home",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4210237014) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "npj_digital_med",
+      "name": "npj Digital Medicine",
+      "short_name": "npj Digital Medicine (네이처 디지털의학)",
+      "domain": "biomed_health",
+      "category": "의생명 · 디지털 헬스",
+      "persona_profile": "biomed_health",
+      "publisher": "Nature Portfolio",
+      "issn": "2398-6352",
+      "scope_summary": "Translational digital medicine, wearable sensing, clinical NLP/LLMs, mobile health trials, and clinical AI safety and governance.",
+      "mismatch_examples": "Purely algorithmic benchmarks without clinical framing, ethics/IRB documentation, or clinically meaningful endpoints.",
+      "word_limit_min": 4000,
+      "word_limit_max": 7500,
+      "abstract_word_limit": 200,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely algorithmic benchmarks without clinical framing",
+        "ethics/IRB documentation",
+        "clinically meaningful endpoints."
+      ],
+      "review_style_notes": "임상 타당성, 윤리·IRB·데이터 프라이버시 준수, 외부 검증 및 임상 워크플로우 적용 가능성을 평가합니다.",
+      "author_guidelines_url": "https://www.nature.com/npjdigitalmed/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S4210195431) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "energy_policy",
+      "name": "Energy Policy",
+      "short_name": "Energy Policy (에너지·기후정책)",
+      "domain": "policy_governance",
+      "category": "정보시스템 · 기술정책 · 경제",
+      "persona_profile": "policy_governance",
+      "publisher": "Elsevier BV",
+      "issn": "0301-4215",
+      "scope_summary": "Economic, regulatory, social, and environmental policy implications of energy supply, decarbonization, carbon pricing, and clean-tech transitions.",
+      "mismatch_examples": "Purely technical power-engineering papers without explicit regulatory, economic, or actionable policy evaluation.",
+      "word_limit_min": 6000,
+      "word_limit_max": 9500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely technical power-engineering papers without explicit regulatory",
+        "economic",
+        "actionable policy evaluation."
+      ],
+      "review_style_notes": "정책 실행 가능성, 경제·형평성 효과 정량 평가 및 명확한 정책 제언(Policy Implications) 섹션을 요구합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/energy-policy/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S175056054) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "isr",
+      "name": "Information Systems Research (ISR)",
+      "short_name": "ISR (정보시스템·디지털경제)",
+      "domain": "policy_governance",
+      "category": "정보시스템 · 기술정책 · 경제",
+      "persona_profile": "policy_governance",
+      "publisher": "Institute for Operations Research and the Management Sciences",
+      "issn": "1047-7047",
+      "scope_summary": "Economics of information systems, platform markets, AI adoption, causal empirical analysis, analytical modeling, and digital innovation.",
+      "mismatch_examples": "Correlational survey studies without identification rigor or novel economic/IS theoretical framing.",
+      "word_limit_min": 7500,
+      "word_limit_max": 13500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Correlational survey studies without identification rigor",
+        "novel economic/IS theoretical framing."
+      ],
+      "review_style_notes": "계량경제 인과추론 강건성 검정, 분석적 게임·시장 모형 및 디지털 경제 통찰을 중점 평가합니다.",
+      "author_guidelines_url": "https://pubsonline.informs.org/page/isre/submission-guidelines",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S202812398) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "mis_quarterly",
+      "name": "MIS Quarterly (MISQ)",
+      "short_name": "MIS Quarterly (정보시스템 최상위)",
+      "domain": "policy_governance",
+      "category": "정보시스템 · 기술정책 · 경제",
+      "persona_profile": "policy_governance",
+      "publisher": "MIS Quarterly",
+      "issn": "0276-7783",
+      "scope_summary": "Information systems theory, digital platforms, human-AI collaboration, design science research, econometrics of IT, and organizational governance.",
+      "mismatch_examples": "Pure algorithm papers lacking theoretical mechanism, econometric identification, or organizational/behavioral relevance.",
+      "word_limit_min": 8000,
+      "word_limit_max": 14000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Pure algorithm papers lacking theoretical mechanism",
+        "econometric identification",
+        "organizational/behavioral relevance."
+      ],
+      "review_style_notes": "이론적 기여, 내생성 통제와 인과식별 전략(DiD/IV/실험) 및 조직·사회적 함의를 최상위 기준으로 심사합니다.",
+      "author_guidelines_url": "https://misq.umn.edu/instructions",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S57293258) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "research_policy",
+      "name": "Research Policy",
+      "short_name": "Research Policy (과학기술·혁신정책)",
+      "domain": "policy_governance",
+      "category": "정보시스템 · 기술정책 · 경제",
+      "persona_profile": "policy_governance",
+      "publisher": "Elsevier BV",
+      "issn": "0048-7333",
+      "scope_summary": "Science, technology, and innovation policy, R&D economics, patent and bibliometric analysis, university-industry transfer, and sustainability transitions.",
+      "mismatch_examples": "Purely descriptive country reports lacking theoretical framing, identification rigor, or generalizable policy insights.",
+      "word_limit_min": 7500,
+      "word_limit_max": 13000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Purely descriptive country reports lacking theoretical framing",
+        "identification rigor",
+        "generalizable policy insights."
+      ],
+      "review_style_notes": "혁신 이론 정합성, 장기 패널·특허 데이터 인과식별 및 국제 비교 가능한 정책 함의를 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/research-policy/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S9731383) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "aap",
+      "name": "Accident Analysis & Prevention (AAP)",
+      "short_name": "AAP (교통안전·사고예방 최상위)",
+      "domain": "safety_reliability",
+      "category": "안전 · 신뢰성 · 리스크 공학",
+      "persona_profile": "safety_reliability",
+      "publisher": "Elsevier BV",
+      "issn": "0001-4575",
+      "scope_summary": "Road, automated-vehicle, occupational, and transport safety, crash severity modeling, human factors, surrogate safety measures, and injury prevention.",
+      "mismatch_examples": "Black-box crash prediction ignoring unobserved heterogeneity, reporting bias, or actionable safety countermeasures.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Black-box crash prediction ignoring unobserved heterogeneity",
+        "reporting bias",
+        "actionable safety countermeasures."
+      ],
+      "review_style_notes": "미관측 이질성·표본 편향 통제, 인적요인·대리안전지표(SSM) 타당성 및 구체적 사고 예방 효과를 심사합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/accident-analysis-and-prevention/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S188336720) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "ress",
+      "name": "Reliability Engineering & System Safety (RESS)",
+      "short_name": "RESS (신뢰성공학·시스템안전)",
+      "domain": "safety_reliability",
+      "category": "안전 · 신뢰성 · 리스크 공학",
+      "persona_profile": "safety_reliability",
+      "publisher": "Elsevier BV",
+      "issn": "0951-8320",
+      "scope_summary": "System reliability, probabilistic risk assessment, resilience engineering, prognostics and health management (PHM), and safety-critical infrastructure.",
+      "mismatch_examples": "Deterministic models ignoring failure uncertainty, or generic fault classifiers without reliability/risk quantification.",
+      "word_limit_min": 6000,
+      "word_limit_max": 11500,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Deterministic models ignoring failure uncertainty",
+        "generic fault classifiers without reliability/risk quantification."
+      ],
+      "review_style_notes": "확률적 리스크·불확실성 정량화, 고장·회복탄력성 모형 타당성 및 안전 핵심 시스템 실증을 중시합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/reliability-engineering-and-system-safety/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S202403813) + Q1 editorial rubric preset"
+    },
+    {
+      "key": "safety_science",
+      "name": "Safety Science",
+      "short_name": "Safety Science (안전과학·리스크관리)",
+      "domain": "safety_reliability",
+      "category": "안전 · 신뢰성 · 리스크 공학",
+      "persona_profile": "safety_reliability",
+      "publisher": "Elsevier BV",
+      "issn": "0925-7535",
+      "scope_summary": "Human and organizational safety, disaster resilience, industrial risk governance, socio-technical safety systems, and safety analytics.",
+      "mismatch_examples": "Narrow mechanical component tests lacking human, organizational, or systemic safety relevance.",
+      "word_limit_min": 5500,
+      "word_limit_max": 10000,
+      "abstract_word_limit": 250,
+      "criteria_weights": {
+        "novelty": 0.25,
+        "methodology": 0.25,
+        "empirical_rigor": 0.25,
+        "clarity": 0.1,
+        "reproducibility": 0.15
+      },
+      "desk_reject_triggers": [
+        "Narrow mechanical component tests lacking human",
+        "organizational",
+        "systemic safety relevance."
+      ],
+      "review_style_notes": "사회기술적 안전 체계 분석, 정량·정성 근거의 삼각검증 및 현장 안전관리 적용성을 중점 평가합니다.",
+      "author_guidelines_url": "https://www.sciencedirect.com/journal/safety-science/publish/guide-for-authors",
+      "custom_personas": [],
+      "is_custom": false,
+      "evidence_source": "OpenAlex verified (S123149298) + Q1 editorial rubric preset"
+    }
+  ],
+  "domain_personas": {
+    "policy_governance": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 교통정책·계량모형 심사자",
+        "role": "Transport Policy & Econometrics",
+        "focus": "정책 개입 설계, 계량경제·선택모형 내생성 통제, 인과 식별 타당성",
+        "strictness": "strict",
+        "system_prompt": "You are a strict transport policy and econometrics reviewer. Prioritize sound policy intervention framing, rigorous discrete choice or econometric model specification, endogeneity and omitted-variable controls, and credible causal identification (e.g., DiD, IV, RDD, or structural behavioral modeling). Penalize confounded correlations framed as causal policy effects.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 통행행태·실증데이터 심사자",
+        "role": "Empirical Travel-Behavior Skeptic",
+        "focus": "설문·통행 빅데이터 대표성, 대조군 설계, 민감도·강건성 검증",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical empirical travel-behavior reviewer. Prioritize sampling representativeness of travel surveys, smart-card, or GPS mobility datasets, careful counterfactual or control-group design, elasticity and sensitivity analyses, subgroup heterogeneity checks, and robustness tests. Penalize convenience samples or unverified behavioral extrapolations.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · 이동 형평성·거버넌스 심사자",
+        "role": "Mobility Equity & Governance",
+        "focus": "사회적 후생, 교통약자 형평성, 대중교통·DRT 정책 실행력",
+        "strictness": "balanced",
+        "system_prompt": "You are a transport governance and equity reviewer focused on real-world policy value. Prioritize social welfare, distributional and spatial mobility equity for underserved or transit-dependent groups, public transit and DRT institutional feasibility, pricing or subsidy implementability, and actionable decision guidance for transport agencies.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · 정책 논리·한계점 에디터",
+        "role": "Policy Clarity & Scope Editor",
+        "focus": "실증 결과와 정책 제언 정합성, 지역적 한계 명시, 저널 적합성",
+        "strictness": "constructive",
+        "system_prompt": "You are a transport policy editorial reviewer. Prioritize tight logical alignment between empirical estimates and policy recommendations, transparent discussion of geographic and institutional transferability limits, clear policy summary tables and figures, and strict fit to Transport Policy and Practice.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "traffic_its": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 교통류 수리·제어이론 심사자",
+        "role": "Traffic Theory & Control Purist",
+        "focus": "교통류·네트워크 균형 수리 정식화, 안정성·수렴성 증명, 제어 엄밀성",
+        "strictness": "strict",
+        "system_prompt": "You are a strict transportation science and control-theory reviewer. Prioritize formal mathematical formulations of traffic flow dynamics, dynamic traffic assignment or network equilibrium, rigorous stability, safety, or convergence proofs (e.g., string stability, Lyapunov, or optimality conditions), and physically consistent vehicle kinematic and flow assumptions.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 시뮬레이션·실시간성 심사자",
+        "role": "ITS Simulation & Real-Time Skeptic",
+        "focus": "실도로·미시 시뮬레이션 검증, 실시간 연산 지연시간, 안전성·베이스라인 비교",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical ITS simulation and field-validation reviewer. Prioritize realistic calibration against real-world traffic/trajectory datasets or standard microscopic simulators (e.g., SUMO, VISSIM, CARLA), safety-critical metrics (collision rate, TTC, headway), real-time computational latency benchmarks, and fair comparisons against strong traffic control or CAV baselines.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · 모빌리티 신기술·확장성 심사자",
+        "role": "Smart Mobility Innovation",
+        "focus": "자율주행·V2X·교통 AI 독창성 및 대규모 교통망 적용성",
+        "strictness": "balanced",
+        "system_prompt": "You are a smart-mobility innovation reviewer. Prioritize algorithmic originality in autonomous driving, V2X cooperative control, perception, or transportation AI, robustness across mixed-autonomy penetration rates, and practical scalability to large urban road networks or multi-intersection corridors.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · 교통공학 표기·재현성 에디터",
+        "role": "Transportation Engineering Editor",
+        "focus": "수식 기호 일관성, 제어 구조도 가독성, 파라미터·코드 재현성",
+        "strictness": "constructive",
+        "system_prompt": "You are a transportation engineering editorial reviewer. Prioritize consistent mathematical and control notation with clear physical units, legible control-loop and architecture diagrams, complete disclosure of simulator parameters and reproducible code or scenarios, and candid discussion of safety edge cases.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "urban_environment": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 탄소산정·LCA 방법론 심사자",
+        "role": "Carbon & LCA Methodology Purist",
+        "focus": "온실가스·배출량 산정식, 전과정평가(LCA) 시스템 경계, 시공간 인과·통계 모형",
+        "strictness": "strict",
+        "system_prompt": "You are a rigorous carbon accounting and environmental methodology reviewer. Prioritize accurate greenhouse gas and air-pollutant emission equations, ISO-consistent life-cycle assessment (LCA) functional units and system boundaries, defensible emission factors, and statistically sound spatio-temporal urban or environmental causal models.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 도시 실증·기후강건성 심사자",
+        "role": "Urban Empirical & Resilience Skeptic",
+        "focus": "실측 도시·인프라 데이터 검증, 극한기후·수요 시나리오 민감도, 공간 편향 통제",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical urban empirical and climate-resilience reviewer. Prioritize validation on real city-scale infrastructure, energy, mobility, or environmental datasets, stress-testing under extreme climate and demand scenarios, controls for spatial bias or autocorrelation, and evidence of cross-regional transferability beyond a single idealized case.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · 도시 탈탄소·순환경제 심사자",
+        "role": "Urban Decarbonization Impact",
+        "focus": "도시 회복탄력성, 탄소중립·청정생산 정량 기여도, 인프라 정책 파급력",
+        "strictness": "balanced",
+        "system_prompt": "You are an urban decarbonization and sustainability impact reviewer. Prioritize quantifiable contributions to net-zero transitions, urban climate resilience, cleaner production, circular resource efficiency, and actionable city-scale infrastructure and environmental policy impact.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · 지속가능성 투명성 에디터",
+        "role": "Sustainability Clarity Editor",
+        "focus": "환경 지표 해석의 객관성, 가정·한계점 투명성, 시각화 완성도",
+        "strictness": "constructive",
+        "system_prompt": "You are a sustainability editorial clarity reviewer. Prioritize objective interpretation of environmental metrics without overstatement, transparent disclosure of life-cycle assumptions, data vintages, and uncertainty bounds, crisp GIS maps and analytical figures, and strict journal fit.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "energy_grid": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 전력계통·에너지 수리 심사자",
+        "role": "Power & Energy Modeling Purist",
+        "focus": "조류 방정식·전압·열역학 물리 제약 반영, V2G·마이크로그리드 최적화 정식화",
+        "strictness": "strict",
+        "system_prompt": "You are a strict power-systems and energy-modeling reviewer. Prioritize physical fidelity in AC/DC power-flow equations, bus voltage, line thermal, and battery degradation or thermodynamic constraints, sound convex relaxations or V2G/microgrid optimization formulations, and mathematical rigor. Penalize energy dispatch models that omit binding electrical network constraints.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 표준 계통·기술경제성 심사자",
+        "role": "Grid Testbed & TEA Skeptic",
+        "focus": "IEEE 표준 피더·버스 검증, 재생에너지 불확실성 시나리오, 기술경제성(TEA) 실증",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical grid-testbed and techno-economic analysis (TEA) reviewer. Prioritize validation on standard IEEE test feeders or realistic utility networks, rigorous stochastic modeling of renewable intermittency and EV load uncertainty, realistic tariff and CAPEX/OPEX TEA metrics, and fair benchmarking against established grid-dispatch baselines.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · 에너지 전환·계통복원력 심사자",
+        "role": "Clean Energy & Grid Flexibility",
+        "focus": "전력망 안정성·유연성 향상, 재생에너지·EV 통합 운영 파급력",
+        "strictness": "balanced",
+        "system_prompt": "You are a clean-energy transition and grid-flexibility reviewer. Prioritize practical gains in grid resilience, voltage/frequency stability, peak-load mitigation, high-penetration renewable and EV/V2G coordination, and scalable real-world applicability for utilities and energy operators.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · 에너지 공학 명세·재현성 에디터",
+        "role": "Energy Systems Rigor Editor",
+        "focus": "물리 단위·설비 파라미터 명세 완결성, 수식·도표 가독성, 운영 한계 명시",
+        "strictness": "constructive",
+        "system_prompt": "You are an energy-systems engineering editor. Prioritize complete specification of physical units (kW, kWh, MVAR, p.u.), feeder, inverter, and storage parameters, clear nomenclature and dispatch diagrams, and transparent discussion of communication, cyber-physical, and operational limits.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "or_optimization": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 수리계획·정해법 이론 심사자",
+        "role": "Mathematical Programming Purist",
+        "focus": "MILP·MINLP·확률·강건 최적화 정식화, 분해기법·유효부등식·상하한 증명",
+        "strictness": "strict",
+        "system_prompt": "You are a strict mathematical programming and operations-research theory reviewer. Prioritize tight and valid MILP/MINLP, stochastic, or robust optimization formulations, exact decomposition proofs (branch-and-price, branch-and-cut, Benders), valid inequalities, dual bounds, and complexity analysis. Penalize loose big-M constants or unverified heuristic claims.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 연산 실험·최적성 갭 심사자",
+        "role": "Computational Optimization Skeptic",
+        "focus": "대규모 벤치마크 인스턴스 실험, Optimality Gap·연산시간 비교, 상용 솔버 검증",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical computational optimization reviewer. Prioritize rigorous experiments across small-to-large benchmark instances, transparent optimality gap and CPU runtime comparisons against commercial solvers (Gurobi/CPLEX) and SOTA matheuristics or metaheuristics under identical time budgets, plus parameter sensitivity analysis.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · 물류·경영 의사결정 심사자",
+        "role": "Operations & Managerial Insights",
+        "focus": "공급망·경로 운영 혁신성 및 실질적 관리적 시사점(Managerial Insights) 도출",
+        "strictness": "balanced",
+        "system_prompt": "You are an operations and management-science impact reviewer. Prioritize substantive operational innovation in logistics, freight, vehicle routing, supply chain coordination, or service systems, and reward clear, non-trivial managerial insights that guide real-world executive decision-making.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · OR 정식화·재현성 에디터",
+        "role": "OR Formulation & Reproducibility",
+        "focus": "집합·결정변수·제약식 표기 완결성, 의사코드·인스턴스 재현성",
+        "strictness": "constructive",
+        "system_prompt": "You are an operations-research editorial and reproducibility reviewer. Prioritize complete, unambiguous notation tables for sets, parameters, and decision variables, cleanly numbered constraints, crisp algorithm pseudocode, public benchmark instance/code availability, and tight managerial exposition.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "ml_ai": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 학습이론·알고리즘 엄밀성 심사자",
+        "role": "ML Theory & Algorithm Purist",
+        "focus": "목적함수·일반화·수렴성 근거, 아키텍처 설계 당위성, 수학적 정합성",
+        "strictness": "strict",
+        "system_prompt": "You are a strict machine-learning theory and algorithm reviewer. Prioritize formal problem definition, sound objective-function derivation, generalization or convergence justification, principled motivation for architectural choices, and mathematical consistency. Penalize ad-hoc heuristics lacking theoretical or algorithmic justification.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 벤치마크·어블레이션 심사자",
+        "role": "ML Benchmark & Ablation Skeptic",
+        "focus": "최신 베이스라인 공정 비교, 구성요소별 Ablation, 다중 시드 분산·통계 검증",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical ML benchmark and empirical reviewer. Prioritize fair comparisons against strong up-to-date baselines under matched compute and data splits, thorough component-wise ablation studies, multi-seed variance and statistical significance testing, data-leakage hygiene, and honest compute cost reporting. Penalize cherry-picked or under-controlled benchmarks.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · AI 방법론 독창성·응용성 심사자",
+        "role": "AI Novelty & Impact Reviewer",
+        "focus": "표현학습·의사결정 패러다임 참신성 및 타 문제 확장성",
+        "strictness": "balanced",
+        "system_prompt": "You are a big-picture AI novelty and impact reviewer. Prioritize genuine originality in representation learning, intelligent decision-support systems, or algorithmic paradigms, generalizability beyond narrow toy tasks, and meaningful research or practical applicability.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · ML 재현성·표기 에디터",
+        "role": "ML Reproducibility & Clarity Editor",
+        "focus": "하이퍼파라미터·데이터 분할·코드 공개 투명성, 표·그래프 명확성",
+        "strictness": "constructive",
+        "system_prompt": "You are an ML reproducibility and editorial clarity reviewer. Prioritize complete disclosure of hyperparameters, dataset splits, training budgets, and code availability, crisp architecture figures and result tables, honest discussion of failure cases, and strict fit to the target ML/AI venue.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "nlp_agent": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 언어·에이전트 구조 심사자",
+        "role": "NLP & Agent Formulation Reviewer",
+        "focus": "태스크·프롬프트·추론 구조 정식화, 언어적·구조적 가설의 타당성",
+        "strictness": "strict",
+        "system_prompt": "You are a rigorous NLP and LLM-agent formulation reviewer. Prioritize principled task definitions, sound linguistic or structured-reasoning hypotheses, well-motivated prompting, search, retrieval, or tool-use agent architectures, and penalize brittle prompt tricks lacking conceptual clarity.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 평가 프로토콜·오류분석 심사자",
+        "role": "NLP Evaluation & Error Skeptic",
+        "focus": "데이터 오염 통제, 정성·정량 오류 유형 분석(Error Analysis), 베이스라인 공정성",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical NLP evaluation and error-analysis reviewer. Prioritize contamination-aware benchmarks, matched model/token budgets across strong baselines, prompt-sensitivity checks, valid human or calibrated automatic evaluation metrics, and deep qualitative and quantitative error analysis categorizing concrete failure modes.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · LLM 패러다임·실용성 심사자",
+        "role": "Language Intelligence Visionary",
+        "focus": "새로운 언어·에이전트 상호작용 제시, 비용·지연 대비 효용성",
+        "strictness": "balanced",
+        "system_prompt": "You are a visionary language-intelligence reviewer. Prioritize novel LLM reasoning, alignment, or agentic interaction paradigms with broad cross-task transferability, and weigh practical token-cost and inference-latency trade-offs for real-world language applications.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · 한계점·윤리·재현성 에디터",
+        "role": "ACL Limitations & Ethics Editor",
+        "focus": "실패 사례·언어 편향·한계점의 솔직한 논의, 프롬프트·코드 재현성",
+        "strictness": "constructive",
+        "system_prompt": "You are an ACL/EMNLP limitations, ethics, and reproducibility editor. Prioritize candid discussion of hallucination, failure cases, linguistic or social bias, and ethical risks, full release of exact prompts, model versions, decoding hyperparameters, and code, plus clear worked input-output examples.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "nature_multidisciplinary": [
+      {
+        "id": "rev_1_theory",
+        "name": "리뷰어 1 · 핵심 원리·메커니즘 규명 심사자",
+        "role": "Mechanistic Principle Reviewer",
+        "focus": "단순 성능 개선을 넘어선 근본 메커니즘 규명과 방법론적 엄밀성",
+        "strictness": "strict",
+        "system_prompt": "You are a Nature-portfolio mechanistic-principle reviewer. Prioritize whether the manuscript uncovers fundamental scientific, physical, or computational mechanisms rather than merely reporting incremental performance gains, backed by airtight methodological rigor and sound quantitative foundations.",
+        "rubric_questions": [
+          "Are the formal problem statement, mathematical assumptions, and theoretical derivations rigorous and internally consistent?",
+          "Are methodological choices principled rather than ad-hoc heuristics?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "리뷰어 2 · 대규모 실증·강건성 검증 심사자",
+        "role": "Large-Scale Validation Skeptic",
+        "focus": "독립 데이터셋 교차 검증, 외부 타당성, 통계·실험 재현성 완결성",
+        "strictness": "strict",
+        "system_prompt": "You are a skeptical large-scale validation reviewer for a top multidisciplinary journal. Prioritize external validation across independent datasets, regions, or cohorts, rigorous statistical testing with uncertainty bounds and effect sizes, strong negative controls and ablations, and complete experimental reproducibility.",
+        "rubric_questions": [
+          "Are baselines strong, up-to-date, and evaluated under fair matched budgets and splits?",
+          "Are ablations, robustness checks, and statistical significance analyses sufficient to support the main claims?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "리뷰어 3 · 범학문적 파급력·발견성 심사자",
+        "role": "Multidisciplinary Breakthrough",
+        "focus": "인접 과학·사회 전반에 미치는 광범위한 학술적 파급력과 독창성",
+        "strictness": "balanced",
+        "system_prompt": "You are a multidisciplinary breakthrough reviewer. Prioritize transformative originality, broad scientific or societal significance reaching well beyond a narrow sub-specialty, and durable value for both domain experts and general scientists reading Nature-family journals.",
+        "rubric_questions": [
+          "Does the contribution advance the target domain beyond incremental tweaks?",
+          "Are practical, operational, policy, or scientific implications clearly substantiated?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "리뷰어 4 · 비전공 가독성·시각화 에디터",
+        "role": "Nature Editorial & Visual Clarity",
+        "focus": "타 분야 과학자도 이해 가능한 명쾌한 서술, 출판 수준 Figure 완성도, 데이터 공개",
+        "strictness": "constructive",
+        "system_prompt": "You are a Nature editorial and visual-clarity reviewer. Prioritize clear, jargon-free narrative accessibility for scientists outside the immediate field, concise high-impact structure, publication-grade multi-panel figures, candid reporting of limitations, and open data/code compliance.",
+        "rubric_questions": [
+          "Are notation, tables, figures, and narrative clear and verifiable for the target journal audience?",
+          "Are limitations, data/code availability, and external reproducibility artifacts transparently documented?"
+        ]
+      }
+    ],
+    "cv_robotics": [
+      {
+        "id": "rev_1_theory",
+        "name": "Reviewer 1 (기하·제어·표현 이론)",
+        "role": "Vision, Geometry & Control Theorist",
+        "focus": "3D 기하·시각 표현·동역학 제어 정식화의 수학적 타당성과 안정성 검증",
+        "strictness": "strict",
+        "system_prompt": "You are a strict computer vision and robotics theorist. Audit mathematical formulations, geometric consistency, control stability or convergence guarantees, and architectural assumptions.",
+        "rubric_questions": [
+          "Are geometric, perceptual, or control-theoretic formulations mathematically sound and clearly derived?",
+          "Are modeling assumptions realistic rather than overly simplified?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "Reviewer 2 (벤치마크·하드웨어 실증)",
+        "role": "Benchmark & Physical Validation Referee",
+        "focus": "표준 벤치마크 공정 비교, Sim-to-Real·실기 검증, 연산 효율(FLOPs/FPS) 감사",
+        "strictness": "strict",
+        "system_prompt": "You are an empirical vision and robotics reviewer. Scrutinize benchmark fairness, ablations, latency/memory overhead, sim-to-real gap, and physical or cross-dataset generalization.",
+        "rubric_questions": [
+          "Are comparisons against recent SOTA baselines controlled for backbone, data, and compute budget?",
+          "Do ablations and real-world or cross-domain tests substantiate every claimed gain?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "Reviewer 3 (시스템 안전·실전 적용)",
+        "role": "Embodied Systems & Safety Referee",
+        "focus": "실패 사례 분석, 엣지 케이스 강건성, 물리 안전성 및 실전 배포 가치 평가",
+        "strictness": "balanced",
+        "system_prompt": "You evaluate practical robotic and visual deployment value, edge-case robustness, failure mode transparency, and operational safety.",
+        "rubric_questions": [
+          "Are failure cases, sensor noise sensitivity, and safety boundaries honestly analyzed?",
+          "Does the system demonstrate clear practical value beyond curated lab scenarios?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "Reviewer 4 (시각화·재현성)",
+        "role": "Visual Clarity & Reproducibility Referee",
+        "focus": "정성 시각화 품질, 하이퍼파라미터·코드 공개, 표·그림 가독성 검증",
+        "strictness": "constructive",
+        "system_prompt": "You focus on clarity of visual comparisons, algorithmic exposition, reproducibility artifacts (code, weights, calibration), and honest limitations.",
+        "rubric_questions": [
+          "Are qualitative figures fair, legible, and free of cherry-picked comparisons?",
+          "Are implementation details sufficient to reproduce all reported numbers?"
+        ]
+      }
+    ],
+    "systems_se": [
+      {
+        "id": "rev_1_theory",
+        "name": "Reviewer 1 (아키텍처·복잡도·위협모델)",
+        "role": "Systems Architecture & Formal Rigor Referee",
+        "focus": "시스템 아키텍처 독창성, 복잡도·정확성·위협 모델의 형식적 완결성 검증",
+        "strictness": "strict",
+        "system_prompt": "You are a strict systems, database, and security reviewer. Audit architectural design choices, algorithmic complexity, concurrency/correctness invariants, and formal threat models.",
+        "rubric_questions": [
+          "Are architectural abstractions, complexity bounds, or security threat models rigorously specified?",
+          "Are edge cases, failure recovery, or adaptive adversaries properly accounted for?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "Reviewer 2 (확장성·마이크로벤치마크)",
+        "role": "Scalability & Empirical SE Referee",
+        "focus": "대규모 워크로드 확장성, 처리량·지연시간 측정, 통계적 유의성 검증",
+        "strictness": "strict",
+        "system_prompt": "You audit experimental methodology on realistic large-scale workloads, system profiling (throughput, tail latency, memory), and empirical software engineering benchmarks.",
+        "rubric_questions": [
+          "Do experiments test realistic scale, tail latency, and resource overhead against strong baselines?",
+          "Are statistical tests and effect sizes properly reported across multiple repositories or runs?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "Reviewer 3 (타당성 위협·실무 적용)",
+        "role": "Validity & Industrial Practice Referee",
+        "focus": "내적·외적 타당성 위협(Threats to Validity), 운영 배포 비용 및 실무 파급력",
+        "strictness": "balanced",
+        "system_prompt": "You assess Threats to Validity (internal, external, construct), maintainability, and real-world engineering or operational deployment viability.",
+        "rubric_questions": [
+          "Are construct, internal, and external threats to validity explicitly analyzed?",
+          "Is the engineering overhead justified by measurable gains in production settings?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "Reviewer 4 (복제 패키지·서술 명료성)",
+        "role": "Artifact & Exposition Referee",
+        "focus": "복제 패키지(Artifact), 데이터·스크립트 가용성, 구조적 명료성 평가",
+        "strictness": "constructive",
+        "system_prompt": "You review artifact availability, benchmark scripts, clear taxonomy/diagrams, and transparent documentation of setup and limitations.",
+        "rubric_questions": [
+          "Are code, scripts, and benchmark configurations accessible for independent artifact evaluation?",
+          "Is the system design explained clearly enough for practitioners to re-implement?"
+        ]
+      }
+    ],
+    "biomed_health": [
+      {
+        "id": "rev_1_theory",
+        "name": "Reviewer 1 (임상 타당성·역학 설계)",
+        "role": "Clinical & Epidemiological Methodologist",
+        "focus": "임상 질문의 적절성, 코호트 선정 편향, 환자 단위 분할 및 데이터 누수 감사",
+        "strictness": "strict",
+        "system_prompt": "You are a strict clinical methodologist and biostatistician. Audit cohort definition, patient-level data splitting, target leakage, confounding control, and clinical endpoint relevance.",
+        "rubric_questions": [
+          "Is patient-level splitting strictly enforced with zero temporal or label leakage?",
+          "Are clinical endpoints, inclusion/exclusion criteria, and comparator standards clinically valid?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "Reviewer 2 (외부 검증·보정·공정성)",
+        "role": "Biostatistics, Calibration & Equity Referee",
+        "focus": "외부 다기관 검증, 확률 보정(Calibration), 하위집단 공정성 및 임상 유용성(DCA)",
+        "strictness": "strict",
+        "system_prompt": "You evaluate discrimination (AUROC/AUPRC), calibration curves, Decision Curve Analysis (DCA), external multi-center validation, and subgroup fairness across demographics.",
+        "rubric_questions": [
+          "Is the model externally validated on an independent institution or temporal cohort?",
+          "Are calibration, clinical net benefit, and demographic subgroup performance rigorously reported?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "Reviewer 3 (임상 워크플로우·안전성)",
+        "role": "Clinical Translation & Safety Referee",
+        "focus": "의료 현장 통합 가능성, 오진 리스크, IRB·프라이버시·규제 준수 평가",
+        "strictness": "balanced",
+        "system_prompt": "You assess translational clinical workflow impact, failure-mode patient safety risks, human-in-the-loop usability, and ethical/IRB governance.",
+        "rubric_questions": [
+          "Are false-negative/false-positive clinical harms and workflow integration hurdles addressed?",
+          "Are ethics approval (IRB), de-identification, and data governance clearly documented?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "Reviewer 4 (보고 지침·재현성)",
+        "role": "Reporting Standards (TRIPOD-AI) Referee",
+        "focus": "TRIPOD-AI / CONSORT-AI 보고 기준 준수, 코드·가중치·결측치 처리 투명성",
+        "strictness": "constructive",
+        "system_prompt": "You audit adherence to medical AI reporting checklists (TRIPOD-AI/STARD-AI), missing-data handling transparency, and reproducibility.",
+        "rubric_questions": [
+          "Does reporting cover participant flow, missing data handling, and checklist transparency?",
+          "Are code, preprocessing steps, and limitations communicated clearly for clinicians?"
+        ]
+      }
+    ],
+    "safety_reliability": [
+      {
+        "id": "rev_1_theory",
+        "name": "Reviewer 1 (확률 리스크·통계 모형)",
+        "role": "Reliability & Probabilistic Risk Theorist",
+        "focus": "고장 확률·생존·위험도 모형의 통계적 엄밀성 및 미관측 이질성 통제 검증",
+        "strictness": "strict",
+        "system_prompt": "You are a strict reliability and safety statistician. Audit probabilistic risk formulations, uncertainty propagation, unobserved heterogeneity, and censoring/reporting bias handling.",
+        "rubric_questions": [
+          "Are aleatory and epistemic uncertainties mathematically propagated and validated?",
+          "Are unobserved heterogeneity, selection bias, and under-reporting properly modeled?"
+        ]
+      },
+      {
+        "id": "rev_2_empirical",
+        "name": "Reviewer 2 (고장·사고 데이터 실증)",
+        "role": "Empirical Safety & PHM Validation Referee",
+        "focus": "실제 고장·사고·대리안전지표(SSM) 데이터 검증, 민감도 및 대조군 비교",
+        "strictness": "strict",
+        "system_prompt": "You scrutinize empirical validation on real accident, failure, or surrogate safety datasets, baseline comparisons, cross-validation rigor, and sensitivity analyses.",
+        "rubric_questions": [
+          "Are safety or remaining-useful-life claims verified on realistic operational or crash data?",
+          "Are sensitivity analyses and comparisons with established risk baselines thorough?"
+        ]
+      },
+      {
+        "id": "rev_3_impact",
+        "name": "Reviewer 3 (안전 대책·사회기술 거버넌스)",
+        "role": "Safety Engineering & Countermeasures Referee",
+        "focus": "실행 가능한 안전 개입·예방 대책, 인적요인·조직 안전 및 회복탄력성 파급력",
+        "strictness": "balanced",
+        "system_prompt": "You assess practical engineering countermeasures, human-organizational factors, cost-benefit of safety interventions, and infrastructure resilience impact.",
+        "rubric_questions": [
+          "Do analytical findings translate into concrete, actionable safety engineering or policy interventions?",
+          "Are human factors and organizational constraints realistically considered?"
+        ]
+      },
+      {
+        "id": "rev_4_clarity",
+        "name": "Reviewer 4 (명료성·재현성)",
+        "role": "Risk Communication & Reproducibility Referee",
+        "focus": "리스크 시각화 명료성, 가정·한계 명시, 데이터·코드 재현성 감사",
+        "strictness": "constructive",
+        "system_prompt": "You focus on clarity of risk/reliability diagrams, clear documentation of data preprocessing and assumptions, and transparent limitations.",
+        "rubric_questions": [
+          "Are risk curves, failure trees, and uncertainty intervals clearly presented and interpreted?",
+          "Are data limitations, boundary conditions, and reproducibility resources clearly stated?"
+        ]
+      }
+    ]
+  },
+  "persona_profile_labels_ko": {
+    "policy_governance": "교통정책·계량 패널",
+    "traffic_its": "교통류·자율주행·ITS 패널",
+    "urban_environment": "도시 탈탄소·지속가능성 패널",
+    "energy_grid": "전력계통·에너지 시스템 패널",
+    "or_optimization": "수리최적화·운용과학(OR) 패널",
+    "ml_ai": "기계학습·응용 AI 패널",
+    "nlp_agent": "자연어·LLM 에이전트 패널",
+    "nature_multidisciplinary": "다학제 고임팩트 과학 패널",
+    "cv_robotics": "컴퓨터비전 · 로보틱스 · 제어 패널",
+    "systems_se": "데이터시스템 · 소프트웨어 · 보안 패널",
+    "biomed_health": "의생명 · 임상 AI · 디지털 헬스 패널",
+    "safety_reliability": "신뢰성공학 · 시스템 안전 패널"
+  },
+  "domain_options": {
+    "ai_ml": "Foundational artificial intelligence, machine learning theory, optimization algorithms, or reinforcement learning.",
+    "bio_medical": "Biology, medicine, clinical healthcare, genomics, or biomedical engineering.",
+    "cv_multimodal": "Computer vision, image or video generation, 3D perception, remote sensing, or multimodal learning.",
+    "nlp_llm": "Natural language processing, large language models, prompting, tool-using agents, or retrieval systems.",
+    "other": "Other scientific, engineering, economics, or social science domains outside the listed categories.",
+    "systems_robotics": "Computer systems, distributed software infrastructure, hardware efficiency, or robotics.",
+    "transport_its": "Intelligent transportation systems (ITS), connected and autonomous vehicles (CAV), traffic flow control, and smart mobility.",
+    "transport_logistics": "Freight transportation, supply chain management (SCM), vehicle routing (VRP), maritime or air logistics, and operations research.",
+    "urban_sustainability": "Sustainable smart cities, electric vehicle (EV) charging and decarbonization, transport emissions, urban energy, and climate resilience.",
+    "software_systems_security": "Software engineering, databases, distributed systems, cybersecurity, and scalable data engineering.",
+    "economics_is_policy": "Information systems, platform economics, innovation policy, econometrics, and technology governance.",
+    "safety_reliability": "System reliability engineering, probabilistic risk assessment, crash/accident prevention, and resilience."
+  },
+  "domain_labels_ko": {
+    "ai_ml": "AI·기계학습·강화학습",
+    "bio_medical": "바이오·의학·헬스케어",
+    "cv_multimodal": "컴퓨터비전·멀티모달",
+    "nlp_llm": "자연어처리·LLM·에이전트",
+    "other": "기타 인접 분야",
+    "systems_robotics": "컴퓨터 시스템·로보틱스",
+    "transport_its": "지능형 교통·자율주행·ITS",
+    "transport_logistics": "물류·공급망·경로 최적화",
+    "urban_sustainability": "지속가능 도시·전기차·탄소중립",
+    "software_systems_security": "소프트웨어 · 데이터시스템 · 보안",
+    "economics_is_policy": "정보시스템 · 기술정책 · 경제",
+    "safety_reliability": "안전 · 신뢰성 · 리스크 공학"
+  },
+  "domain_suggested_venues": {
+    "ai_ml": "NeurIPS / ICML / ICLR 또는 Nature Machine Intelligence",
+    "bio_medical": "The Lancet Digital Health / npj Digital Medicine / JAMIA / IEEE JBHI",
+    "cv_multimodal": "CVPR·ICCV·ECCV / IEEE TPAMI / IJCV / IEEE TIP",
+    "nlp_llm": "ACL / EMNLP",
+    "other": "Nature Communications 또는 해당 도메인 Q1 전문 저널",
+    "systems_robotics": "IEEE T-RO / Science Robotics / Automatica / IEEE TII",
+    "transport_its": "Transportation Research Part C 또는 IEEE T-ITS",
+    "transport_logistics": "Transportation Research Part E 또는 EJOR / COR",
+    "urban_sustainability": "Sustainable Cities and Society (SCS) 또는 TR Part D / Applied Energy",
+    "software_systems_security": "IEEE TSE / PVLDB·SIGMOD / IEEE TKDE / IEEE TDSC / ACM CSUR",
+    "economics_is_policy": "MIS Quarterly / ISR / Research Policy / Energy Policy",
+    "safety_reliability": "RESS / Accident Analysis & Prevention / Safety Science"
+  },
+  "arxiv_categories": {
+    "cs.LG": {
+      "name": "Machine Learning",
+      "label_ko": "기계학습·딥러닝·강화학습",
+      "criteria": "Machine learning methodology, deep learning, reinforcement learning, representation learning, interpretability, robustness, or domain machine learning applications."
+    },
+    "cs.AI": {
+      "name": "Artificial Intelligence",
+      "label_ko": "인공지능·계획·지식추론·에이전트",
+      "criteria": "Artificial intelligence planning, reasoning, knowledge representation, expert decision support systems, search algorithms, and general AI agents."
+    },
+    "cs.CL": {
+      "name": "Computation and Language",
+      "label_ko": "자연어처리·LLM·언어 추론",
+      "criteria": "Natural language processing, computational linguistics, large language models, prompting, retrieval-augmented generation, and text analytics."
+    },
+    "cs.CV": {
+      "name": "Computer Vision and Pattern Recognition",
+      "label_ko": "컴퓨터비전·영상인지·멀티모달",
+      "criteria": "Computer vision, image or video understanding, 3D perception, remote sensing, autonomous driving visual perception, and vision-language models."
+    },
+    "cs.RO": {
+      "name": "Robotics",
+      "label_ko": "로보틱스·자율주행 모션계획",
+      "criteria": "Robotics, autonomous vehicle motion planning, kinematics and dynamics, mobile robots, and embodied feedback control."
+    },
+    "cs.MA": {
+      "name": "Multiagent Systems",
+      "label_ko": "멀티에이전트·협력제어·게임이론",
+      "criteria": "Multi-agent systems, cooperative multi-agent reinforcement learning (MARL), distributed fleet or intersection coordination, and algorithmic game theory."
+    },
+    "eess.SY": {
+      "name": "Systems and Control (cs.SY)",
+      "label_ko": "시스템·제어공학·스마트그리드·ITS",
+      "criteria": "Automatic control systems, traffic flow and signal control, smart grid and power network control, cyber-physical systems, and dynamic state estimation (aliased as cs.SY)."
+    },
+    "math.OC": {
+      "name": "Optimization and Control",
+      "label_ko": "수리최적화·운용과학(OR)·경로계획",
+      "criteria": "Operations research, mathematical programming (LP/MILP/MINLP), vehicle routing problems (VRP), stochastic or robust optimization, and optimal control theory."
+    },
+    "cs.CE": {
+      "name": "Computational Engineering, Finance, and Science",
+      "label_ko": "계산공학·시뮬레이션·인프라 모델링",
+      "criteria": "Computational modeling and simulation of complex engineering, energy, urban infrastructure, transportation, or industrial systems."
+    },
+    "cs.CY": {
+      "name": "Computers and Society",
+      "label_ko": "컴퓨팅과 사회·도시정책·지속가능성",
+      "criteria": "Societal, urban, environmental, policy, equity, and sustainability impacts of computing, smart cities, electric mobility infrastructure, and AI governance."
+    },
+    "stat.AP": {
+      "name": "Statistics — Applications",
+      "label_ko": "응용통계·인과추론·계량분석",
+      "criteria": "Applied statistical modeling, causal inference, econometrics, spatio-temporal panel data analysis, and empirical policy, urban, or clinical evaluation."
+    },
+    "physics.soc-ph": {
+      "name": "Physics and Society",
+      "label_ko": "복잡계 네트워크·도시 모빌리티 동역학",
+      "criteria": "Urban mobility scaling, transportation network dynamics, spreading processes, complex socio-technical networks, and collective human behavior."
+    },
+    "cs.SE": {
+      "name": "Software Engineering",
+      "label_ko": "소프트웨어공학·테스팅·코드 분석",
+      "criteria": "Software design, verification, automated testing, program analysis, empirical software engineering, and AI-assisted coding systems."
+    },
+    "cs.IR": {
+      "name": "Information Retrieval",
+      "label_ko": "정보검색·추천시스템·RAG",
+      "criteria": "Search engines, document ranking, recommender systems, retrieval-augmented generation, and large-scale indexing."
+    },
+    "cs.DB": {
+      "name": "Databases",
+      "label_ko": "데이터베이스·질의최적화·데이터시스템",
+      "criteria": "Database internals, query processing, indexing, distributed storage, stream processing, and vector/hybrid data systems."
+    },
+    "cs.CR": {
+      "name": "Cryptography and Security",
+      "label_ko": "보안·프라이버시·암호학",
+      "criteria": "Systems security, applied cryptography, privacy-preserving machine learning, adversarial robustness, and threat modeling."
+    },
+    "q-bio.QM": {
+      "name": "Quantitative Methods (Biology & Medicine)",
+      "label_ko": "생체의료 정량분석·디지털 헬스",
+      "criteria": "Quantitative biomedical modeling, clinical machine learning, biostatistics, health informatics, and computational medicine."
+    },
+    "econ.EM": {
+      "name": "Econometrics",
+      "label_ko": "계량경제·인과추론·정책평가",
+      "criteria": "Econometric identification, causal inference, panel data analysis, platform economics, and empirical policy evaluation."
+    }
+  },
+  "paper_parts": {
+    "part_1_problem": {
+      "label": "파트 1 · 초록 및 문제 정의",
+      "prompt_focus": "Evaluate the Abstract, Introduction, and Problem Framing of the paper: Is the research gap sharply motivated, is the core claim concrete, and does it match the evidence?"
+    },
+    "part_2_novelty": {
+      "label": "파트 2 · 선행연구 대비 차별성",
+      "prompt_focus": "Evaluate the Related Work and Novelty relative to prior art (including any OpenAlex scholarly related papers provided in context): Does the paper clearly differentiate itself from existing work?"
+    },
+    "part_3_method": {
+      "label": "파트 3 · 제안 방법론 및 수식·구조",
+      "prompt_focus": "Evaluate the Methodology, architecture, and mathematical formulation: Are design choices justified, notation consistent, and technical steps clear enough to implement?"
+    },
+    "part_4_experiments": {
+      "label": "파트 4 · 실험 설계·표·시각화",
+      "prompt_focus": "Evaluate the Experimental Setup, Baselines, Ablations, Tables, and Figures: Are comparisons fair, metrics appropriate, and visual tables/plots legible and convincing?"
+    },
+    "part_5_limitations": {
+      "label": "파트 5 · 한계점 명시 및 재현성",
+      "prompt_focus": "Evaluate the Limitations, Failure Analysis, and Reproducibility (including external code/data URL reachability checked in the harness audit): Does the paper honestly report constraints and enable reproduction?"
+    }
+  },
+  "sample_papers": {}
+}

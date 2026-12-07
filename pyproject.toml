@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paper-referee"
+version = "1.0.0"
+description = "2-Tier multi-provider academic peer-review workbench with deterministic manuscript harness, citation/retraction auditing, and dynamic Q1 venue synthesis."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "google-genai>=3.6.1",
+    "flask>=3.0.0",
+    "pypdf>=4.0.0",
+    "pydantic>=2.7.0",
+    "httpx>=0.27.0",
+]
+
+[project.urls]
+Repository = "https://github.com/JuHyeong0924/paper-referee"
+
+[project.scripts]
+paper-referee = "paper_referee.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["paper_referee*"]
+
+[tool.setuptools.package-data]
+paper_referee = [
+    "presets/*.json",
+    "web/templates/*.html",
+    "web/static/*",
+]

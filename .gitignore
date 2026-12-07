@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+logs/
+data/custom_venues.json
+.pytest_cache/
+.venv/
+.DS_Store
+.ipynb_checkpoints/

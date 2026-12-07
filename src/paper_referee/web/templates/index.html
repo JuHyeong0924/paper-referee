@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paper Referee</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<body>
+  <script id="studioBootstrapData" type="application/json">
+    {
+      "providers": {{ provider_catalog_json | safe }},
+      "server_keys": {{ server_keys_json | safe }}
+    }
+  </script>
+
+  <!-- Compact 1-Line Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-name">Paper Referee</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" class="lang-btn active" data-lang="ko" aria-pressed="true">KO</button>
+        </div>
+        <button id="toggleEngineBtn" class="engine-trigger" type="button" aria-expanded="{{ 'false' if has_any_key else 'true' }}">
+          <span id="providerKeyBadge" class="status-dot {{ 'ok' if has_any_key else 'missing' }}"></span>
+          <span id="providerKeyBadgeText" class="engine-summary num">{{ '연결됨' if has_any_key else 'API 키 필요' }}</span>
+          <span class="engine-caret" data-i18n="top_model_settings">모델 설정</span>
+        </button>
+        <button id="headerExportBtn" class="btn-outline btn-sm" type="button" disabled data-i18n="top_export">내보내기 (.md)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Model & API Settings Bar -->
+  <section id="enginePanel" class="engine-panel {{ 'hidden' if has_any_key else '' }}">
+    <div class="engine-panel-inner">
+      <div class="engine-grid">
+        <div class="field">
+          <label for="providerSelect" data-i18n="lbl_provider">프로바이더</label>
+          <select id="providerSelect">
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic Claude</option>
+            <option value="openai_compatible">OpenAI-Compatible</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="stage1ModelInput" data-i18n="lbl_stage1_model">스크리닝 모델</label>
+          <input id="stage1ModelInput" type="text" list="stage1ModelList" autocomplete="off" />
+          <datalist id="stage1ModelList"></datalist>
+        </div>
+
+        <div class="field">
+          <label for="stage2ModelInput" data-i18n="lbl_stage2_model">리뷰 · 저널 합성 모델</label>
+          <input id="stage2ModelInput" type="text" list="stage2ModelList" autocomplete="off" />
+          <datalist id="stage2ModelList"></datalist>
+        </div>
+
+        <div class="field">
+          <label for="apiKeyInput">
+            <span data-i18n="lbl_api_key">API 키</span>
+            <span id="inlineKeyHint" class="inline-key-hint"></span>
+          </label>
+          <input id="apiKeyInput" type="password" placeholder="서버 환경변수 사용 중" autocomplete="off" />
+        </div>
+
+        <div class="field field-action">
+          <label>&nbsp;</label>
+          <button id="listModelsBtn" class="btn-outline" type="button" data-i18n="btn_list_models">모델 조회</button>
+        </div>
+      </div>
+
+      <div id="baseUrlRow" class="base-url-row hidden">
+        <div class="field" style="flex:1;">
+          <label for="baseUrlInput">Base URL</label>
+          <input id="baseUrlInput" type="text" data-i18n-placeholder="ph_base_url" placeholder="https://openrouter.ai/api/v1 또는 http://localhost:11434/v1" />
+        </div>
+      </div>
+
+      <div class="engine-meta-row">
+        <div class="row-inline">
+          <button id="toggleBaseUrlBtn" class="btn-text" type="button" data-i18n="btn_toggle_base_url">엔드포인트 URL 설정</button>
+          <span class="meta-sep">·</span>
+          <span id="modelsStatusTag" class="mono-muted"></span>
+        </div>
+        <span id="listModelsFeedback" class="status-line"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Document Workbench -->
+  <main class="workbench">
+    <!-- Input & Target Venue Sheet -->
+    <section class="sheet">
+      <div class="workspace-split">
+        <!-- Left Pane: Manuscript Source -->
+        <div class="split-pane">
+          <div class="pane-head">
+            <h2 class="pane-title" data-i18n="pane_manuscript">원고</h2>
+            <div class="tab-bar" role="tablist">
+              <button type="button" class="input-tab active" data-input-tab="arxiv">arXiv</button>
+              <button type="button" class="input-tab" data-input-tab="pdf">PDF</button>
+              <button type="button" class="input-tab" data-input-tab="latex">LaTeX / MD</button>
+            </div>
+          </div>
+
+          <div id="tabPaneArxiv" class="tab-pane">
+            <div class="field">
+              <label for="arxivIdInput" data-i18n="lbl_arxiv_id">arXiv ID 또는 URL</label>
+              <div class="row-inline">
+                <input id="arxivIdInput" type="text" value="" data-i18n-placeholder="ph_arxiv_id" placeholder="예: 2305.10601 또는 https://arxiv.org/abs/2305.10601" autocomplete="off" />
+                <button id="loadArxivBtn" class="btn-outline" type="button" data-i18n="btn_load">불러오기</button>
+              </div>
+            </div>
+            <p class="field-note" data-i18n="note_arxiv">공개 arXiv 원고의 메타데이터와 PDF를 메모리로 불러와 본문 분량과 참고문헌을 검사합니다.</p>
+          </div>
+
+          <div id="tabPanePdf" class="tab-pane hidden">
+            <div class="field">
+              <label for="pdfFileInput" data-i18n="lbl_pdf_file">PDF 파일 (최대 50 MB)</label>
+              <div class="row-inline">
+                <input id="pdfFileInput" type="file" accept=".pdf" />
+                <button id="uploadPdfBtn" class="btn-outline" type="button" data-i18n="btn_upload">업로드</button>
+              </div>
+            </div>
+            <p class="field-note" data-i18n="note_pdf">초록 및 섹션별 단어 수, 외부 링크 유효성, 참고문헌 인용과 철회 여부를 점검합니다.</p>
+          </div>
+
+          <div id="tabPaneLatex" class="tab-pane hidden">
+            <div class="field">
+              <label for="textManuscriptInput" data-i18n="lbl_tex_file">원고 파일 (.tex / .md)</label>
+              <input id="textManuscriptInput" type="file" accept=".tex,.md,.markdown,.txt" />
+            </div>
+            <div class="field">
+              <label for="bibFileInput" data-i18n="lbl_bib_file">참고문헌 파일 (.bib, 선택)</label>
+              <div class="row-inline">
+                <input id="bibFileInput" type="file" accept=".bib" />
+                <button id="uploadLatexBtn" class="btn-outline" type="button" data-i18n="btn_upload">업로드</button>
+              </div>
+            </div>
+            <p class="field-note" data-i18n="note_latex">LaTeX 주석 제외, 미참조 표·그림 라벨 탐지, BibTeX DOI 및 철회 문헌 대조를 수행합니다.</p>
+          </div>
+
+          <div id="manuscriptStatus" class="doc-status">선택된 원고 없음</div>
+        </div>
+
+        <!-- Right Pane: Target Venue & Panel -->
+        <div class="split-pane">
+          <div class="pane-head">
+            <h2 class="pane-title" data-i18n="pane_venue">목표 학술지</h2>
+            <span id="activePackBadge" class="mono-muted"></span>
+          </div>
+
+          <div class="venue-select-grid">
+            <div class="field">
+              <label for="domainFilterSelect" data-i18n="lbl_domain">분야</label>
+              <select id="domainFilterSelect">
+                <option value="all">전체</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="venueSelect">
+                <span data-i18n="lbl_venue">학술지 / 학회</span>
+                <span id="customVenueBadge" class="inline-tag hidden">Custom</span>
+              </label>
+              <div class="row-inline">
+                <select id="venueSelect"></select>
+                <button id="deleteCustomVenueBtn" class="btn-text-danger hidden" type="button" data-i18n="btn_delete">삭제</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="venueFocusHint" class="venue-meta-block"></div>
+          <div id="venuePersonaPreview" class="persona-line"></div>
+
+          <div class="pane-links">
+            <button id="toggleCustomVenueBtn" class="btn-text" type="button" data-i18n="btn_add_venue">+ 학술지 직접 추가</button>
+            <span class="meta-sep">·</span>
+            <button id="checkGuidelinesBtn" class="btn-text" type="button" data-i18n="btn_guidelines">투고 규정 조회</button>
+            <span id="guidelinesStatus" class="status-line"></span>
+          </div>
+
+          <!-- Inline Add Custom Venue Drawer -->
+          <div id="customVenueDrawer" class="inline-drawer hidden">
+            <div class="inline-drawer-head">
+              <span data-i18n="drawer_custom_title">임의 학술지 추가 (OpenAlex 서지 근거 및 4인 심사 패널 생성)</span>
+              <button id="closeCustomDrawerBtn" type="button" class="btn-text" data-i18n="btn_close">닫기</button>
+            </div>
+            <div class="row-inline" style="margin-top:8px;">
+              <input id="customJournalNameInput" type="text" data-i18n-placeholder="ph_custom_journal" placeholder="예: Journal of Operations Management, Technovation, Nature Energy" />
+              <button id="synthesizeVenueBtn" class="btn-primary btn-sm" type="button" data-i18n="btn_add">추가</button>
+            </div>
+            <div id="synthesizeStatus" class="status-line" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="guidelinesBox" class="guidelines-panel hidden"></div>
+
+      <!-- Bottom Run Bar -->
+      <div class="run-bar">
+        <div class="audit-options">
+          <label class="chk-label">
+            <input id="checkUrlsToggle" type="checkbox" checked />
+            <span data-i18n="chk_urls">외부 링크 검사</span>
+          </label>
+          <label class="chk-label">
+            <input id="checkCitationsToggle" type="checkbox" checked />
+            <span data-i18n="chk_citations">참고문헌 · 철회 감사</span>
+          </label>
+        </div>
+        <div class="row-inline">
+          <span id="stage1Status" class="status-line"></span>
+          <button id="runStage1Btn" class="btn-primary" type="button" data-i18n="btn_run_stage1">심사 실행</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage 1 Screening & Audit Report -->
+    <section id="stage1ResultSection" class="sheet hidden">
+      <div class="report-head">
+        <div class="report-head-left">
+          <div id="verdictBanner" class="verdict-block"></div>
+          <div id="pipelineBar" class="trace-breadcrumb"></div>
+          <div id="deltaStrip" class="delta-line hidden"></div>
+        </div>
+        <div class="report-head-right">
+          <div id="scoreGaugeWrap" class="score-readout"></div>
+          <div class="report-head-actions">
+            <span id="stage1Badge" class="mono-muted"></span>
+            <button id="stage1GuidelinesBtn" class="btn-text" type="button" data-i18n="btn_guidelines_short">투고 규정</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="metricStrip" class="stat-strip"></div>
+
+      <!-- Document & Harness Summary Rows -->
+      <div class="kv-section">
+        <div class="kv-row">
+          <div class="kv-key" data-i18n="kv_harness">원고 하네스</div>
+          <div id="harnessBar" class="kv-val"></div>
+        </div>
+        <div id="sectionWordsRow" class="kv-row hidden">
+          <div class="kv-key" data-i18n="kv_sections">섹션 분량</div>
+          <div id="sectionWordsBox" class="kv-val"></div>
+        </div>
+        <div id="arxivRecRow" class="kv-row hidden">
+          <div class="kv-key" data-i18n="kv_arxiv">arXiv 분류 추천</div>
+          <div id="arxivRecBox" class="kv-val"></div>
+        </div>
+      </div>
+
+      <!-- Citation & Retraction Audit Table -->
+      <div id="citationAuditBox" class="sheet-block">
+        <div class="block-head">
+          <h3 data-i18n="sec_citation_audit">참고문헌 검증 및 철회 감사</h3>
+          <div id="citationBadges" class="cite-summary-line num"></div>
+        </div>
+        <div id="citationWarnings" class="warn-banner hidden"></div>
+        <div id="citationTableWrap" class="table-wrap"></div>
+      </div>
+
+      <!-- 4-Reviewer Panel -->
+      <div class="sheet-block">
+        <div class="block-head">
+          <h3 data-i18n="sec_reviewer_panel">심사위원 패널 평가</h3>
+          <span id="reviewerPanelBadge" class="mono-muted"></span>
+        </div>
+        <div id="reviewerCards" class="reviewer-grid"></div>
+      </div>
+
+      <!-- 5-Part Breakdown Table -->
+      <div class="sheet-block">
+        <div class="block-head">
+          <h3 data-i18n="sec_part_breakdown">파트별 세분화 평가</h3>
+          <span class="mono-muted" data-i18n="sec_part_hint">취약 파트 상세 리뷰 연동</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="th_part">파트</th>
+                <th data-i18n="th_score">점수</th>
+                <th data-i18n="th_scale">척도</th>
+                <th data-i18n="th_conf">신뢰도</th>
+                <th data-i18n="th_status">상태</th>
+                <th style="text-align:right;" data-i18n="th_deep">심층 분석</th>
+              </tr>
+            </thead>
+            <tbody id="partsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Venue Fit Ranking & Verdict Distribution -->
+      <div class="sheet-block analytics-split">
+        <div class="analytics-col">
+          <div class="block-head">
+            <h3 id="venueRankHeading" data-i18n="sec_venue_rank">학술지 적합도 비교</h3>
+            <span class="mono-muted" data-i18n="sec_venue_rank_hint">행 클릭 시 해당 학술지 재심사</span>
+          </div>
+          <div id="venueRankList" class="venue-rank-list"></div>
+          <div id="venueToggleWrap" class="venue-toggle-wrap hidden"></div>
+        </div>
+
+        <div class="analytics-col">
+          <div class="block-head">
+            <h3 data-i18n="sec_verdict_dist">판정 분포 및 균형</h3>
+            <span class="mono-muted" data-i18n="sec_verdict_dist_hint">4인 평균 확률</span>
+          </div>
+          <div id="probBars" class="prob-bars"></div>
+          <div id="radarWrap" class="radar-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Execution Trace & Prior Art -->
+      <details class="trace-details">
+        <summary data-i18n="trace_summary">실행 로그 · OpenAlex 선행연구 · StateGraph 보기</summary>
+        <ul id="traceList" class="trace-list"></ul>
+        <div id="relatedBox" class="related-box"></div>
+        <pre id="mermaidPre" class="trace-pre"></pre>
+      </details>
+    </section>
+
+    <!-- Stage 2 Deep Review & Revision Document -->
+    <section id="stage2Section" class="sheet hidden">
+      <div class="stage2-head">
+        <div id="modeTabs" class="tab-bar mode-tabs">
+          <button type="button" class="mode-tab active" data-mode="critique" data-i18n="tab_critique">종합 심사</button>
+          <button type="button" class="mode-tab" data-mode="rebuttal" data-i18n="tab_rebuttal">리버털 초안</button>
+          <button type="button" class="mode-tab" data-mode="checklist" data-i18n="tab_checklist">수정 체크리스트</button>
+          <button type="button" class="mode-tab" data-mode="cover_letter" data-i18n="tab_cover_letter">커버 레터</button>
+          <button type="button" class="mode-tab" data-mode="persona" data-i18n="tab_persona">개별 심사위원</button>
+        </div>
+        <div class="row-inline">
+          <button id="exportMdBtn" class="btn-outline btn-sm" type="button" data-i18n="btn_save_md">마크다운 저장</button>
+          <button id="runStage2Btn" class="btn-primary btn-sm" type="button" data-i18n="btn_run_stage2">생성 실행</button>
+        </div>
+      </div>
+
+      <div class="stage2-toolbar">
+        <div class="field" style="flex:1; min-width:220px;">
+          <label for="focusSelect" data-i18n="lbl_focus">분석 초점</label>
+          <select id="focusSelect">
+            <option value="auto_weakest">가장 취약한 파트 자동 선택</option>
+            <option value="reviewer_disagreement">심사위원 간 주요 이견 집중</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1.5; min-width:260px;">
+          <label for="stage2QuestionInput" data-i18n="lbl_extra_q">추가 요청 (선택)</label>
+          <input id="stage2QuestionInput" type="text" data-i18n-placeholder="ph_extra_q" placeholder="예: Table 2 통계 검정 보강 방안을 구체적으로 제안해 주세요." />
+        </div>
+      </div>
+
+      <div class="stage2-personas-row">
+        <span class="row-label" data-i18n="lbl_participating_reviewers">참여 심사위원</span>
+        <div id="personaCheckboxes" class="persona-checkboxes"></div>
+      </div>
+
+      <div class="stage2-status-bar">
+        <span id="stage2Status" class="status-line" data-i18n="stage2_idle">모드를 선택한 뒤 생성 실행을 누르세요.</span>
+      </div>
+
+      <article id="deepOutput" class="deep-output hidden"></article>
+    </section>
+  </main>
+
+  <script src="static/app.js" defer></script>
+</body>
+</html>

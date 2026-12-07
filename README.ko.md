@@ -1,0 +1,181 @@
+# Paper Referee
+
+[English](README.md) | **한국어**
+
+결정론적 원고 하네스 검증, OpenAlex·DataCite·CrossRef·doi.org 기반 4단계 참고문헌 및 철회 문헌 감사, 확률 보정 기반 다중 학술지 스크리닝, 스트리밍 다중 심사위원 심층 리뷰를 통합한 2-Tier 멀티 프로바이더 학술 논문 심사 워크벤치입니다. 웹 UI와 CLI 모두 영어(`EN`)와 한국어(`KO`)를 지원합니다.
+
+---
+
+## 인터페이스
+
+### 워크벤치 개요 및 동적 커스텀 학술지 합성
+![Workbench overview](figs/referee_overview.png)
+
+### Stage 1 확률 보정 스크리닝 및 참고문헌·철회 감사
+![Stage 1 report and citation audit](figs/referee_stage1_audit.png)
+
+### Stage 2 스트리밍 심층 심사, 리버털 및 수정 체크리스트
+![Stage 2 streaming review](figs/referee_stage2_review.png)
+
+---
+
+## 아키텍처
+
+```mermaid
+flowchart TD
+    START([원고 입력: arXiv / PDF / LaTeX + BibTeX / Markdown]) --> H[1. 결정론적 하네스 및 참고문헌·철회 감사]
+    H --> P1[2. Stage 1 확률 보정 스크리닝<br/>65개 Q1·A* 학술지 · 4인 패널 · 5대 파트 · 18개 arXiv 분류]
+    P1 -->|신뢰도 부족 또는 심사위원 이견 높음| OA[3. OpenAlex 유사 선행연구 수집]
+    OA --> P2[4. Stage 1 2차 재보정 평가]
+    P1 -->|신뢰도 충분| OUT[5. 최종 스코어카드 및 Stage 2 스트리밍 심층 리뷰]
+    P2 --> OUT
+```
+
+### 핵심 기능
+
+1. **결정론적 원고 하네스 (`harness.py`)**
+   - **PDF**, **arXiv ID/URL**, **LaTeX (`.tex` + 선택 `.bib`)**, **Markdown (`.md`)** 원고를 지원합니다.
+   - 초록, 참고문헌 제외 본문, 전체, 8대 섹션별 단어 수를 산출해 목표 학술지 권장 분량과 대조합니다.
+   - LaTeX `%` 주석을 제거한 뒤 본문에서 인용되지 않은 `\label{tab:...}` 및 `\label{fig:...}` 라벨을 탐지합니다.
+   - 템플릿 예시 링크를 걸러내고 본문에 기재된 외부 코드·데이터 URL의 실제 접속 가능 여부를 점검합니다.
+
+2. **4단계 참고문헌 검증 및 철회 문헌 감사 (`citations.py`)**
+   - `.bib` 파일과 PDF·LaTeX·Markdown의 `References` 섹션에서 참고문헌을 추출합니다.
+   - **OpenAlex**(배치 DOI 조회), **DataCite**(배치 `10.48550/arxiv.*` 프리프린트 DOI 조회), **CrossRef**(재시도 백오프 적용 DOI·제목 검색 및 Retraction Watch `updated-by`·`update-to` 철회 여부 검사), **doi.org** CSL-JSON 폴백을 순차적으로 수행합니다.
+   - 검사한 모든 인용을 `verified`, `retracted`, `metadata_mismatch`(DOI·제목 또는 출판 연도 불일치), `unverified`(환각 인용 의심 또는 미색인 문헌)로 분류합니다.
+
+3. **단일 65개 Q1·CORE A* 학술지 카탈로그 및 동적 학술지 합성기 (`presets/q1_venues.json`, `venues.py`)**
+   - **12개 학문 분야**를 아우르는 **65개 SCIE/SSCI Q1 저널 및 CORE A* 학회**, **12개 분야별 4인 심사위원 패널(총 48명 페르소나)**, **18개 공식 arXiv 분류**를 단일 JSON 카탈로그로 관리합니다.
+   - **동적 커스텀 학술지 생성기**: 임의의 학술지나 학회 이름(예: *Journal of Operations Management*, *Technovation*)을 입력하면 실시간 OpenAlex 서지 근거(Gemini 사용 시 Google 검색 그라운딩 포함)를 수집해 `VenueSpec`과 **4인의 맞춤 심사위원 페르소나**를 생성하고 `data/custom_venues.json`에 저장합니다.
+
+4. **멀티 프로바이더 LLM 엔진 및 통합 엔트로피 보정 (`providers.py`)**
+   - 경량 런타임 의존성(`google-genai`, `httpx`, `pydantic`)만으로 **4대 프로바이더**를 지원하며 실시간 `/models` 조회와 모델 ID 직접 편집이 가능합니다.
+   - `gemini-decision-1`에서는 Gemini Decisions API를 통해 70개 이상의 Stage 1 평가 문항을 **출력 토큰 0**으로 병렬 평가합니다.
+   - 그 외 프로바이더와 모델에서는 4개 등급 확률 분포 $p = (p_0, p_1, p_2, p_3)$를 산출해 아래 수식으로 100점 환산 점수와 엔트로피 기반 신뢰도를 일관되게 계산합니다.
+     $$\hat{s} = \frac{100}{3}\sum_{k=0}^{3} k\,p_k, \qquad c = 1 + \frac{1}{\ln 4}\sum_{k=0}^{3} p_k \ln(\max(p_k, 10^{-12}))$$
+
+5. **영어·한국어 양방향 언어 설정 (`EN | KO` 웹 전환 및 `--lang` CLI)**
+   - 웹 워크벤치 상단 `EN | KO` 버튼으로 UI 언어, 학술지 분류 및 설명, Stage 1 스코어카드를 즉시 전환하고 `localStorage`에 설정을 유지합니다.
+   - Stage 2 심층 심사·리버털·수정 체크리스트·커버 레터 생성, 온라인 투고 규정 조회, 마크다운 리포트 내보내기까지 선택한 언어(`en` 또는 `ko`)로 일관되게 동작합니다.
+
+| 프로바이더 | Stage 1 기본 모델 | Stage 2 · 학술지 합성 기본 모델 | PDF 처리 방식 | API 키 환경 변수 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Google Gemini** | `gemini-decision-1` | `gemini-4-hydrogen` (`gemini-4-neon`, `gemini-4-carbon`) | 네이티브 PDF (`v1beta` Decisions / `v1` Interactions) | `GEMINI_API_KEY` |
+| **OpenAI** | `gpt-6-luna` | `gpt-6.2-sol` (`gpt-6.2-astra`, `gpt-6-luna`) | 인라인 PDF (`file_data`) 및 strict JSON Schema | `OPENAI_API_KEY` |
+| **Anthropic Claude** | `claude-haiku-5-5` | `claude-fable-5-2` (`claude-sonnet-5`, `claude-opus-5-5`) | 네이티브 PDF (`document` 블록) · `anthropic-version: 2026-10-21` | `ANTHROPIC_API_KEY` |
+| **OpenAI-Compatible** | `deepseek/deepseek-v4.1-flash` | `qwen/qwen3.8-max` (`z-ai/glm-5.3`, `moonshotai/kimi-k3.1-pro`) | 추출 텍스트 및 사용자 지정 Base URL (OpenRouter, Ollama, vLLM) | `OPENAI_COMPATIBLE_API_KEY` |
+
+---
+
+## 설치 방법
+
+Python `>= 3.10` 환경이 필요합니다.
+
+```bash
+git clone https://github.com/JuHyeong0924/paper-referee.git
+cd paper-referee
+pip install -e .
+```
+
+`.env.example`을 `.env`로 복사한 뒤 사용할 프로바이더의 API 키를 입력합니다. 웹 UI에서 세션 단위로 키를 직접 입력해 디스크에 저장하지 않고 사용할 수도 있습니다.
+
+```bash
+cp .env.example .env
+```
+
+```dotenv
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+OPENAI_COMPATIBLE_API_KEY=
+OPENAI_COMPATIBLE_BASE_URL=https://openrouter.ai/api/v1
+# 선택 사항: OpenAlex 일일 호출 한도 확대용 키
+# OPENALEX_API_KEY=
+```
+
+---
+
+## 사용법
+
+### 웹 워크벤치 실행
+
+```bash
+paper-referee serve --host 127.0.0.1 --port 7860
+# 또는 Python 모듈로 직접 실행
+python -m paper_referee serve --host 127.0.0.1 --port 7860
+```
+
+브라우저에서 `http://127.0.0.1:7860`에 접속합니다. 상단 바의 **EN | KO** 버튼으로 화면과 생성 결과 언어를 전환할 수 있으며 **모델 설정** 버튼으로 프로바이더 변경, 실시간 `/models` 조회, 커스텀 OpenAI 호환 엔드포인트(`Ollama`, `vLLM`, `OpenRouter`) 설정을 수행할 수 있습니다.
+
+### CLI 명령어
+
+```bash
+# 1. 결정론적 원고 하네스 및 참고문헌·철회 감사 (LLM API 키 불필요)
+python -m paper_referee audit manuscript.tex --bib refs.bib --venue neurips_icml --lang ko --out audit.md
+python -m paper_referee audit --arxiv 2305.10601 --venue acl_emnlp --lang en --out audit.json
+
+# 2. 커스텀 학술지 및 4인 맞춤 심사위원 패널 합성·등록
+python -m paper_referee add-venue "Journal of Operations Management" --provider gemini
+
+# 3. 헤드리스 Stage 1 + Stage 2 전체 심사 및 마크다운 리포트 내보내기 (--lang ko | en)
+python -m paper_referee review paper.pdf --venue ieee_tpami --mode critique --lang ko --out review_ko.md
+python -m paper_referee review paper.pdf --venue scs --mode rebuttal --provider openai --lang en --out rebuttal_en.md
+```
+
+---
+
+## 프로젝트 구조
+
+```text
+.
+├── LICENSE
+├── pyproject.toml
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── README.md
+├── README.ko.md
+├── figs/
+│   ├── referee_overview.png
+│   ├── referee_stage1_audit.png
+│   └── referee_stage2_review.png
+├── src/paper_referee/
+│   ├── __init__.py
+│   ├── __main__.py
+│   ├── cli.py              # serve, audit, add-venue, review 하위 명령
+│   ├── models.py           # Pydantic v2 스키마 및 엔트로피 보정 수식
+│   ├── providers.py        # 4대 프로바이더 LLM 엔진 및 실시간 /models 조회
+│   ├── venues.py           # 통합 Q1 VenueRegistry 및 동적 학술지 합성기
+│   ├── harness.py          # PDF, arXiv, LaTeX (.tex+.bib), Markdown 하네스
+│   ├── citations.py        # OpenAlex + DataCite + CrossRef + doi.org 인용 감사
+│   ├── openalex.py         # 선행연구 수집 및 학술지 서지 근거 조회
+│   ├── workflow.py         # 4-노드 StateGraph Stage 1 + Stage 2 오케스트레이션
+│   ├── exporter.py         # 영어·한국어 마크다운 심사 리포트 내보내기
+│   ├── presets/
+│   │   └── q1_venues.json  # 65개 Q1·A* 학술지, 12개 분야 패널(48명), 18개 arXiv 분류
+│   └── web/
+│       ├── app.py          # Flask REST API 및 비동기 Stage 2 스트리밍 폴링
+│       ├── templates/index.html
+│       └── static/
+│           ├── style.css
+│           └── app.js
+└── tests/
+    ├── test_core_referee.py
+    └── test_web_referee.py
+```
+
+---
+
+## 테스트
+
+```bash
+python -u -m unittest discover -s tests -v
+```
+
+테스트 스위트는 확률 보정 경계값 검증, 65개 통합 학술지 레지스트리 및 커스텀 저널 영속성, 실제 PDF·LaTeX 하네스와 4단계 인용·철회 감사, OpenAI·Anthropic(`anthropic-version: 2026-10-21` 및 샘플링 파라미터 0개)·OpenAI-Compatible 목업 와이어/SSE 검증, 실시간 Gemini 2-Tier 스크리닝 및 학술지 합성, 영어·한국어 내보내기 및 Flask API 계약, 저장소 위생 검사를 포함합니다.
+
+---
+
+## 라이선스
+
+[MIT License](LICENSE)로 배포됩니다.

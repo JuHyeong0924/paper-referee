@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import time
 from typing import Any, Callable, Iterator, TypedDict
@@ -19,7 +20,6 @@ from .models import (
     PART_SCORE_LEVELS,
     ProviderConfig,
     RelatedPaper,
-    STAGE2_ACTION_MODES,
     Stage1CriterionScore,
     Stage1PartScore,
     Stage1Report,
@@ -49,6 +49,8 @@ class ReviewState(TypedDict, total=False):
     check_urls: bool
     check_citations: bool
     check_tables: bool
+    check_compliance: bool
+    double_blind: bool
     max_citations: int
     http_client: httpx.Client | None
     harness_report: HarnessReport
@@ -303,6 +305,19 @@ def format_shared_context(
             f"  - [{iss.severity.upper()}][{iss.issue_type}] {iss.table_id}: {iss.detail_en}"
         )
 
+    comp = harness.compliance_audit
+    lines.append(
+        f"Double-Blind & Cross-Reference Compliance Audit: double_blind_checked={comp.double_blind_checked}, "
+        f"issues={comp.issue_count} (anonymity={comp.anonymity_issue_count}, crossref={comp.crossref_issue_count}, "
+        f"undefined_cites={len(comp.undefined_cite_keys)}, uncited_bib={len(comp.uncited_bib_keys)}, "
+        f"broken_refs={len(comp.broken_ref_labels)}, dup_labels={len(comp.duplicate_labels)}, "
+        f"dup_bib={len(comp.duplicate_bib_pairs)})"
+    )
+    for iss in comp.issues[:10]:
+        lines.append(
+            f"  - [{iss.severity.upper()}][{iss.category}/{iss.issue_type}] {iss.target or '-'}: {iss.detail_en}"
+        )
+
     if harness.warnings:
         lines.append("Harness Warnings:")
         for w in harness.warnings:
@@ -321,7 +336,10 @@ def format_shared_context(
 
 
 def _to_score_100(score_0_3: float) -> float:
-    return round(max(0.0, min(3.0, score_0_3)) / 3.0 * 100.0, 1)
+    val = float(score_0_3)
+    if not math.isfinite(val):
+        return 50.0
+    return round(max(0.0, min(3.0, val)) / 3.0 * 100.0, 1)
 
 
 def _parse_stage1_pass_summary(
@@ -493,17 +511,21 @@ def build_review_graph(
             check_urls=state.get("check_urls", True),
             check_citations=state.get("check_citations", True),
             check_tables=state.get("check_tables", True),
+            check_compliance=state.get("check_compliance", True),
+            double_blind=state.get("double_blind", True),
             max_citations=state.get("max_citations", 35),
             http_client=state.get("http_client"),
         )
         ca = harness.citation_audit
         ta = harness.table_audit
+        comp = harness.compliance_audit
         logs = list(state.get("trace_log", []))
         logs.append(
             f"[Harness] 검증 완료 ({harness.source_type}, 초록 {harness.abstract_word_count:,}/{harness.abstract_max_words:,}단어, "
             f"본문 {harness.body_word_count:,}단어 [{harness.word_count_status}], "
             f"인용 감사 checked={ca.total_checked}/retracted={ca.retracted_count}/mismatch={ca.metadata_mismatch_count}/unverified={ca.unverified_count}/upgradable={ca.upgradable_count}, "
             f"표 감사 parsed={ta.tables_parsed}/issues={ta.issue_count}, "
+            f"컴플라이언스 감사 issues={comp.issue_count} [익명성={comp.anonymity_issue_count}/교차참조={comp.crossref_issue_count}], "
             f"외부 링크 {len(harness.external_urls)}건, 경고 {len(harness.warnings)}건)"
         )
         return {
@@ -802,6 +824,8 @@ def run_stage1_screening(
     check_urls: bool = True,
     check_citations: bool = True,
     check_tables: bool = True,
+    check_compliance: bool = True,
+    double_blind: bool = True,
     max_citations: int = 35,
     http_client: httpx.Client | None = None,
     eval_fn: Callable[..., dict[str, Any]] | None = None,
@@ -818,6 +842,8 @@ def run_stage1_screening(
             "check_urls": check_urls,
             "check_citations": check_citations,
             "check_tables": check_tables,
+            "check_compliance": check_compliance,
+            "double_blind": double_blind,
             "max_citations": max_citations,
             "http_client": http_client,
         }
@@ -914,6 +940,29 @@ def stream_stage2_review(
     harness = stage1_report.harness_report
     ca = harness.citation_audit
     ta = harness.table_audit
+    comp = harness.compliance_audit
+    wc_status_summary = harness.word_count_status
+    if is_en:
+        wc_status_summary = {
+            "적정 범위": "Within Range",
+            "권장 하한 미달": "Below Recommended",
+            "권장 상한 초과": "Above Recommended",
+        }.get(harness.word_count_status, harness.word_count_status)
+    url_status_summary = (
+        {
+            u: (
+                st.replace("(접속 정상)", "(OK)")
+                .replace("(접속 불가)", "(Unreachable)")
+                .replace("연결 실패", "Connection failed")
+                .replace("시간 초과", "Request failed / timeout")
+                .replace("타임아웃", "Request failed / timeout")
+                .replace("확인 불가", "Unknown")
+            )
+            for u, st in harness.external_url_status.items()
+        }
+        if is_en
+        else harness.external_url_status
+    )
     scorecard_summary = {
         "venue": venue.name,
         "detected_domain": (
@@ -962,9 +1011,9 @@ def stream_stage2_review(
             "abstract_max_words": harness.abstract_max_words,
             "body_words": harness.body_word_count,
             "recommended_word_range": list(harness.recommended_word_range),
-            "word_count_status": harness.word_count_status,
+            "word_count_status": wc_status_summary,
             "unreferenced_labels": harness.unreferenced_labels,
-            "external_url_status": harness.external_url_status,
+            "external_url_status": url_status_summary,
             "citation_audit": {
                 "total_checked": ca.total_checked,
                 "verified": ca.verified_count,
@@ -991,6 +1040,22 @@ def stream_stage2_review(
                         "detail": iss.detail_en if is_en else iss.detail_ko,
                     }
                     for iss in ta.issues[:10]
+                ],
+            },
+            "compliance_audit": {
+                "double_blind_checked": comp.double_blind_checked,
+                "issue_count": comp.issue_count,
+                "anonymity_issue_count": comp.anonymity_issue_count,
+                "crossref_issue_count": comp.crossref_issue_count,
+                "issues": [
+                    {
+                        "category": iss.category,
+                        "issue_type": iss.issue_type,
+                        "severity": iss.severity,
+                        "target": iss.target,
+                        "detail": iss.detail_en if is_en else iss.detail_ko,
+                    }
+                    for iss in comp.issues[:10]
                 ],
             },
             "warnings": harness.warnings,

@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any, Iterator, TypeVar
+from urllib.parse import urlparse
 
 from google import genai
 import httpx
@@ -152,9 +153,18 @@ def resolve_base_url(config: ProviderConfig, env_file: Path | None = None) -> st
     return str(meta.get("default_base_url", "")).rstrip("/")
 
 
+_LOCAL_ENDPOINT_HOSTS: frozenset[str] = frozenset(
+    {"localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal"}
+)
+
+
 def _is_local_endpoint(url: str) -> bool:
-    low = url.lower()
-    return any(host in low for host in ("localhost", "127.0.0.1", "0.0.0.0", "host.docker.internal"))
+    raw = (url or "").strip()
+    if not raw:
+        return False
+    parsed = urlparse(raw if "://" in raw else f"http://{raw}")
+    host = (parsed.hostname or "").strip().lower()
+    return host in _LOCAL_ENDPOINT_HOSTS
 
 
 def resolve_api_key(config: ProviderConfig, env_file: Path | None = None) -> str:
@@ -257,7 +267,8 @@ def _build_provider_json_schema(
                 continue
             out[k] = v
 
-        # Handle open-ended numeric maps like `criteria_weights: dict[str, float]`
+        # Handle open-ended maps: replace ONLY `criteria_weights` with explicit rubric keys;
+        # preserve arbitrary generic `dict[str, T]` schemas with transformed value types.
         if (
             out.get("type") == "object"
             and "properties" not in out
@@ -265,8 +276,8 @@ def _build_provider_json_schema(
         ):
             if prop_name == "criteria_weights":
                 return copy.deepcopy(_CRITERIA_WEIGHTS_EXPLICIT_SCHEMA)
-            # Generic key-value fallback safe for strict mode
-            return copy.deepcopy(_CRITERIA_WEIGHTS_EXPLICIT_SCHEMA)
+            out["additionalProperties"] = _transform(out["additionalProperties"], prop_name=prop_name)
+            return out
 
         if out.get("type") == "object" and isinstance(out.get("properties"), dict):
             new_props: dict[str, Any] = {}
@@ -289,11 +300,52 @@ def _build_provider_json_schema(
 
 def _extract_json_text(raw_text: str) -> str:
     text = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, flags=re.IGNORECASE)
-    if fence:
-        text = fence.group(1).strip()
-    if text.startswith("{") or text.startswith("["):
+    if not text:
         return text
+
+    # Unwrap an outer markdown code fence ONLY when the text starts with a fence
+    # or has an opening fence strictly before the first '{' or '[' (never match fences nested inside JSON strings).
+    first_struct = min(
+        (idx for idx in (text.find("{"), text.find("[")) if idx != -1),
+        default=-1,
+    )
+    if text.startswith("```"):
+        open_m = re.match(r"^```(?:json)?[ \t]*\r?\n?", text, flags=re.IGNORECASE)
+        inner = text[open_m.end() :] if open_m else text[3:]
+        last_close = inner.rfind("```")
+        if last_close != -1:
+            candidate = inner[:last_close].strip()
+            if candidate:
+                text = candidate
+    else:
+        open_fence = re.search(r"```(?:json)?[ \t]*\r?\n?", text, flags=re.IGNORECASE)
+        if open_fence and (first_struct == -1 or open_fence.start() < first_struct):
+            inner = text[open_fence.end() :]
+            last_close = inner.rfind("```")
+            candidate = (inner[:last_close] if last_close != -1 else inner).strip()
+            if candidate:
+                text = candidate
+
+    decoder = json.JSONDecoder()
+    if text.startswith(("{", "[")):
+        try:
+            json.loads(text)
+            return text
+        except ValueError:
+            try:
+                _, end_idx = decoder.raw_decode(text, 0)
+                return text[:end_idx].strip()
+            except ValueError:
+                pass
+
+    for match in re.finditer(r"[\{\[]", text):
+        start = match.start()
+        try:
+            _, end_idx = decoder.raw_decode(text, start)
+            return text[start:end_idx].strip()
+        except ValueError:
+            continue
+
     obj_start = text.find("{")
     obj_end = text.rfind("}")
     if obj_start != -1 and obj_end > obj_start:
@@ -663,9 +715,21 @@ def stream_text_feedback(
                         event = json.loads(data_str)
                     except ValueError:
                         continue
-                    if event.get("type") == "content_block_delta":
-                        delta = event.get("delta") or {}
-                        if delta.get("type") == "text_delta":
+                    if not isinstance(event, dict):
+                        continue
+                    etype = event.get("type")
+                    if etype == "error":
+                        err_obj = event.get("error")
+                        if isinstance(err_obj, dict):
+                            err_type = str(err_obj.get("type") or "stream_error")
+                            err_msg = str(err_obj.get("message") or json.dumps(err_obj, ensure_ascii=False))
+                        else:
+                            err_type = "stream_error"
+                            err_msg = str(err_obj or event)
+                        raise RuntimeError(f"Anthropic SSE error ({err_type}): {err_msg}")
+                    if etype == "content_block_delta":
+                        delta = event.get("delta")
+                        if isinstance(delta, dict) and delta.get("type") == "text_delta":
                             text_chunk = str(delta.get("text") or "")
                             if text_chunk:
                                 yield text_chunk
@@ -719,10 +783,14 @@ def stream_text_feedback(
                     event = json.loads(data_str)
                 except ValueError:
                     continue
-                choices = event.get("choices") or []
-                if not choices:
+                if not isinstance(event, dict):
                     continue
-                delta = choices[0].get("delta") or {}
+                choices = event.get("choices")
+                if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                    continue
+                delta = choices[0].get("delta")
+                if not isinstance(delta, dict):
+                    continue
                 text_chunk = delta.get("content")
                 if text_chunk:
                     yield str(text_chunk)
@@ -793,7 +861,10 @@ def _normalize_gemini_decision_answers(raw_answers: dict[str, Any]) -> dict[str,
 
 
 def _binary_confidence(prob_yes: float) -> float:
-    p = max(1e-12, min(1.0 - 1e-12, float(prob_yes)))
+    raw = float(prob_yes)
+    if not math.isfinite(raw):
+        return 0.0
+    p = max(1e-12, min(1.0 - 1e-12, raw))
     entropy = -(p * math.log(p) + (1.0 - p) * math.log(1.0 - p))
     conf = 1.0 - (entropy / math.log(2.0))
     return max(0.0, min(1.0, conf))
@@ -801,9 +872,12 @@ def _binary_confidence(prob_yes: float) -> float:
 
 def _choice_confidence(probs: dict[str, float]) -> float:
     n = max(2, len(probs))
-    vals = [max(0.0, float(v)) for v in probs.values()]
+    raw_vals = [float(v) for v in probs.values()]
+    if any(not math.isfinite(v) for v in raw_vals):
+        return 0.0
+    vals = [max(0.0, v) for v in raw_vals]
     total = sum(vals)
-    if total <= 0.0:
+    if total <= 0.0 or not math.isfinite(total):
         return 0.0
     norm = [v / total for v in vals]
     entropy = -sum(p * math.log(max(p, 1e-12)) for p in norm)
@@ -925,10 +999,19 @@ def evaluate_stage1_questions(
     for qk, qv in score_qs.items():
         raw_probs = score_map.get(qk, [0.25, 0.25, 0.25, 0.25])
         if len(raw_probs) != 4:
-            raw_probs = [0.25, 0.25, 0.25, 0.25]
-        clamped = [max(0.0, float(v)) for v in raw_probs]
-        s_tot = sum(clamped)
-        norm = [v / s_tot for v in clamped] if s_tot > 0 else [0.25, 0.25, 0.25, 0.25]
+            norm = [0.25, 0.25, 0.25, 0.25]
+        else:
+            floats = [float(v) for v in raw_probs]
+            if any(not math.isfinite(v) for v in floats):
+                norm = [0.25, 0.25, 0.25, 0.25]
+            else:
+                clamped = [max(0.0, v) for v in floats]
+                s_tot = sum(clamped)
+                norm = (
+                    [v / s_tot for v in clamped]
+                    if (s_tot > 0.0 and math.isfinite(s_tot))
+                    else [0.25, 0.25, 0.25, 0.25]
+                )
         score_100, conf = probs_to_score_and_confidence(norm)
         answers[qk] = {
             "type": "score",
@@ -940,11 +1023,17 @@ def evaluate_stage1_questions(
 
     noul_map = {item.question_key: item.prob_yes for item in batch.nouls}
     for qk in noul_qs:
-        py = max(0.0, min(1.0, float(noul_map.get(qk, 0.5))))
+        raw_py = float(noul_map.get(qk, 0.5))
+        if not math.isfinite(raw_py):
+            py = 0.5
+            noul_conf = 0.0
+        else:
+            py = max(0.0, min(1.0, raw_py))
+            noul_conf = _binary_confidence(py)
         answers[qk] = {
             "type": "noul",
             "noul": round(py, 4),
-            "confidence": round(_binary_confidence(py), 4),
+            "confidence": round(noul_conf, 4),
         }
 
     choice_map = {item.question_key: item for item in batch.choices}
@@ -952,26 +1041,40 @@ def evaluate_stage1_questions(
         valid_opts = list((qv.get("criteria") or {}).keys())
         item = choice_map.get(qk)
         probs_dict = {opt: 0.0 for opt in valid_opts}
+        had_non_finite = False
         if item is not None:
             for tp in item.top_probs:
                 if tp.option in probs_dict:
-                    probs_dict[tp.option] = max(0.0, float(tp.prob))
+                    val = float(tp.prob)
+                    if not math.isfinite(val):
+                        had_non_finite = True
+                        continue
+                    probs_dict[tp.option] = max(0.0, val)
             chosen = item.choice if item.choice in probs_dict else (
                 max(probs_dict, key=lambda k: probs_dict[k]) if probs_dict else ""
             )
-            if chosen and probs_dict.get(chosen, 0.0) <= 0.0:
+            if chosen and probs_dict.get(chosen, 0.0) <= 0.0 and not had_non_finite:
                 probs_dict[chosen] = 0.6
         else:
             chosen = valid_opts[0] if valid_opts else ""
             if chosen:
                 probs_dict[chosen] = 1.0
         total_p = sum(probs_dict.values())
-        if total_p > 0:
+        if not had_non_finite and total_p > 0.0 and math.isfinite(total_p):
             probs_dict = {k: round(v / total_p, 4) for k, v in probs_dict.items()}
+            choice_conf = _choice_confidence(probs_dict)
+        elif valid_opts:
+            unif = round(1.0 / len(valid_opts), 4)
+            probs_dict = {k: unif for k in valid_opts}
+            if not chosen:
+                chosen = valid_opts[0]
+            choice_conf = 0.0
+        else:
+            choice_conf = 0.0
         answers[qk] = {
             "type": "choice",
             "choice": chosen,
-            "confidence": round(_choice_confidence(probs_dict), 4),
+            "confidence": round(choice_conf, 4),
             "probabilities": probs_dict,
         }
 

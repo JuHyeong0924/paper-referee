@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 
 from .citations import (
     audit_and_upgrade_bibtex,
@@ -12,9 +12,12 @@ from .citations import (
     parse_text_references,
     upgrade_bibtex_text,
 )
+from .compliance import audit_manuscript_compliance
 from .exporter import (
     export_review_markdown,
     format_citation_audit_markdown,
+    format_compliance_audit_markdown,
+    format_revision_diff_markdown,
     format_stage1_markdown_blocks,
     format_table_audit_markdown,
 )
@@ -25,6 +28,9 @@ from .models import (
     CitationAuditItem,
     CitationAuditReport,
     CitationEntry,
+    ComplianceAuditReport,
+    ComplianceIssue,
+    ComplianceIssueType,
     CustomVenueSynthesisSchema,
     HarnessReport,
     ManuscriptBundle,
@@ -32,7 +38,10 @@ from .models import (
     PublishedUpgradeMatch,
     RelatedPaper,
     ReviewerPersona,
+    RevisionDiffReport,
     STAGE2_ACTION_MODES,
+    ScoreItemDelta,
+    SectionRevisionDelta,
     Stage1CriterionScore,
     Stage1PartScore,
     Stage1Report,
@@ -55,6 +64,11 @@ from .providers import (
     list_available_models,
     resolve_api_key,
     stream_text_feedback,
+)
+from .revision import (
+    compare_manuscript_revisions,
+    extract_reviewer_points,
+    stream_rebuttal_verification,
 )
 from .tables import audit_manuscript_tables
 from .venues import VenueRegistry, synthesize_custom_venue
@@ -79,6 +93,9 @@ __all__ = [
     "CitationAuditReport",
     "CitationEntry",
     "CompiledGraph",
+    "ComplianceAuditReport",
+    "ComplianceIssue",
+    "ComplianceIssueType",
     "CustomVenueSynthesisSchema",
     "HarnessReport",
     "ManuscriptBundle",
@@ -86,6 +103,9 @@ __all__ = [
     "PublishedUpgradeMatch",
     "RelatedPaper",
     "ReviewerPersona",
+    "RevisionDiffReport",
+    "ScoreItemDelta",
+    "SectionRevisionDelta",
     "Stage1CriterionScore",
     "Stage1PartScore",
     "Stage1Report",
@@ -100,17 +120,22 @@ __all__ = [
     "VenueSpec",
     "audit_and_upgrade_bibtex",
     "audit_citations",
+    "audit_manuscript_compliance",
     "audit_manuscript_tables",
     "build_review_graph",
     "build_stage1_questions",
+    "compare_manuscript_revisions",
     "compute_author_overlap",
     "download_arxiv_pdf",
     "evaluate_stage1_questions",
     "export_review_markdown",
+    "extract_reviewer_points",
     "fetch_online_guidelines",
     "fetch_openalex_related_context",
     "fetch_openalex_venue_evidence",
     "format_citation_audit_markdown",
+    "format_compliance_audit_markdown",
+    "format_revision_diff_markdown",
     "format_shared_context",
     "format_stage1_markdown_blocks",
     "format_table_audit_markdown",
@@ -123,6 +148,7 @@ __all__ = [
     "probs_to_score_and_confidence",
     "resolve_api_key",
     "run_stage1_screening",
+    "stream_rebuttal_verification",
     "stream_stage2_review",
     "stream_text_feedback",
     "synthesize_custom_venue",

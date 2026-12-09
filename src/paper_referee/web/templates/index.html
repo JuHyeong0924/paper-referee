@@ -216,6 +216,10 @@
             <input id="checkCitationsToggle" type="checkbox" checked />
             <span data-i18n="chk_citations">참고문헌 · 철회 감사</span>
           </label>
+          <label class="chk-label">
+            <input id="doubleBlindToggle" type="checkbox" checked />
+            <span data-i18n="chk_double_blind">더블 블라인드 익명성 감사</span>
+          </label>
         </div>
         <div class="row-inline">
           <span id="stage1Status" class="status-line"></span>
@@ -282,6 +286,16 @@
         <div id="tableAuditNote" class="table-audit-note hidden"></div>
         <div id="tableAuditWarnings" class="warn-banner hidden"></div>
         <div id="tableAuditWrap" class="table-wrap"></div>
+      </div>
+
+      <!-- Double-Blind Anonymity & LaTeX/BibTeX Cross-Reference Audit -->
+      <div id="complianceAuditBox" class="sheet-block">
+        <div class="block-head">
+          <h3 data-i18n="sec_compliance_audit">더블 블라인드 익명성 · 교차참조 감사</h3>
+          <div id="complianceAuditBadges" class="cite-summary-line num"></div>
+        </div>
+        <div id="complianceAuditWarnings" class="warn-banner hidden"></div>
+        <div id="complianceAuditWrap" class="table-wrap"></div>
       </div>
 
       <!-- 4-Reviewer Panel -->
@@ -386,6 +400,125 @@
       </div>
 
       <article id="deepOutput" class="deep-output hidden"></article>
+    </section>
+
+    <!-- Revision Comparison (v1 vs v2) & Rebuttal Fulfillment Verification -->
+    <section id="revisionSection" class="sheet">
+      <div class="revision-head">
+        <div>
+          <h2 class="pane-title" data-i18n="rev_section_title">개정판 전후 비교 · 리버털 검증</h2>
+          <p class="field-note" style="margin-top:2px;" data-i18n="rev_section_note">기준 원고(v1)와 개정 원고(v2)의 분량·섹션 변경률·이슈 해결 여부·인용 변화 및 리버털 이행 여부를 검증합니다.</p>
+        </div>
+        <div class="row-inline">
+          <button id="exportRevisionMdBtn" class="btn-outline btn-sm" type="button" disabled data-i18n="rev_btn_export">비교 리포트 저장 (.md)</button>
+        </div>
+      </div>
+
+      <div class="workspace-split">
+        <div class="split-pane">
+          <div class="pane-head">
+            <h3 class="pane-title" data-i18n="rev_pane_v1">기준 원고 (v1)</h3>
+          </div>
+          <div class="field">
+            <label for="revV1FileInput" data-i18n="rev_lbl_v1_file">v1 원고 파일 (.pdf / .tex / .md)</label>
+            <input id="revV1FileInput" type="file" accept=".pdf,.tex,.md,.markdown,.txt" />
+          </div>
+          <div class="field">
+            <label for="revV1BibInput" data-i18n="rev_lbl_v1_bib">v1 참고문헌 파일 (.bib, 선택)</label>
+            <input id="revV1BibInput" type="file" accept=".bib" />
+          </div>
+        </div>
+
+        <div class="split-pane">
+          <div class="pane-head">
+            <h3 class="pane-title" data-i18n="rev_pane_v2">개정 원고 (v2)</h3>
+          </div>
+          <div class="field">
+            <label for="revV2FileInput" data-i18n="rev_lbl_v2_file">v2 원고 파일 (.pdf / .tex / .md)</label>
+            <input id="revV2FileInput" type="file" accept=".pdf,.tex,.md,.markdown,.txt" />
+          </div>
+          <div class="field">
+            <label for="revV2BibInput" data-i18n="rev_lbl_v2_bib">v2 참고문헌 파일 (.bib, 선택)</label>
+            <input id="revV2BibInput" type="file" accept=".bib" />
+          </div>
+        </div>
+      </div>
+
+      <div class="run-bar">
+        <div class="audit-options">
+          <label class="chk-label">
+            <input id="revDoubleBlindToggle" type="checkbox" checked />
+            <span data-i18n="chk_double_blind">더블 블라인드 익명성 감사</span>
+          </label>
+          <label class="chk-label">
+            <input id="revCitationsToggle" type="checkbox" checked />
+            <span data-i18n="chk_citations">참고문헌 · 철회 감사</span>
+          </label>
+          <label class="chk-label">
+            <input id="revWithStage1Toggle" type="checkbox" />
+            <span data-i18n="rev_chk_stage1">Stage 1 점수 변화 포함</span>
+          </label>
+        </div>
+        <div class="row-inline">
+          <span id="revisionCompareStatus" class="status-line"></span>
+          <button id="runRevisionCompareBtn" class="btn-primary btn-sm" type="button" data-i18n="rev_btn_compare">전후 비교 실행</button>
+        </div>
+      </div>
+
+      <div id="revisionResultWrap" class="hidden">
+        <div id="revisionMetricStrip" class="stat-strip"></div>
+
+        <div id="revisionStage1DeltaBox" class="sheet-block hidden">
+          <div class="block-head">
+            <h3 data-i18n="rev_sec_stage1">Stage 1 점수 변화</h3>
+            <span id="revisionStage1Summary" class="mono-muted"></span>
+          </div>
+          <div id="revisionStage1Wrap" class="table-wrap"></div>
+        </div>
+
+        <div class="sheet-block">
+          <div class="block-head">
+            <h3 data-i18n="rev_sec_sections">섹션별 분량 및 텍스트 변경률</h3>
+          </div>
+          <div id="revisionSectionWrap" class="table-wrap"></div>
+        </div>
+
+        <div class="sheet-block">
+          <div class="block-head">
+            <h3 data-i18n="rev_sec_issues">결정론적 이슈 해결 · 지속 · 신규 회귀</h3>
+          </div>
+          <div id="revisionIssuesWrap" class="rev-issue-grid"></div>
+        </div>
+
+        <div class="sheet-block">
+          <div class="block-head">
+            <h3 data-i18n="rev_sec_bib">참고문헌 변경 내역</h3>
+          </div>
+          <div id="revisionBibWrap" class="rev-issue-grid"></div>
+        </div>
+
+        <div id="rebuttalVerifyBox" class="sheet-block">
+          <div class="block-head">
+            <h3 data-i18n="rev_sec_verify">리버털 이행 검증 (LLM 감사)</h3>
+            <span class="mono-muted" data-i18n="rev_verify_hint">공허한 약속(Hollow Claim) 및 신규 회귀 탐지</span>
+          </div>
+          <div class="rev-textarea-grid">
+            <div class="field">
+              <label for="reviewerCommentsInput" data-i18n="rev_lbl_comments">심사위원 코멘트 (필수)</label>
+              <textarea id="reviewerCommentsInput" rows="5" data-i18n-placeholder="rev_ph_comments" placeholder="Reviewer 1:&#10;W1: Table 1에 표준편차가 누락되었습니다.&#10;Q1: 학습률 스케줄을 명시하세요."></textarea>
+            </div>
+            <div class="field">
+              <label for="authorRebuttalInput" data-i18n="rev_lbl_rebuttal">저자 리버털 / 답변서 (선택)</label>
+              <textarea id="authorRebuttalInput" rows="5" data-i18n-placeholder="rev_ph_rebuttal" placeholder="R1-W1: Table 1에 5-seed 표준편차를 추가했습니다."></textarea>
+            </div>
+          </div>
+          <div class="rev-verify-actions">
+            <span id="rebuttalVerifyStatus" class="status-line"></span>
+            <button id="runRebuttalVerifyBtn" class="btn-primary btn-sm" type="button" data-i18n="rev_btn_verify">이행 검증 실행</button>
+          </div>
+          <article id="rebuttalVerifyOutput" class="deep-output hidden" style="margin-top:12px; border:1px solid var(--border); border-radius:4px;"></article>
+        </div>
+      </div>
     </section>
   </main>
 

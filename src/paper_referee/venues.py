@@ -26,7 +26,13 @@ PRESET_FILENAME = "q1_venues.json"
 def _slugify_venue_key(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
     slug = re.sub(r"_+", "_", slug)
-    return slug[:48] or "custom_venue"
+    return slug[:48].rstrip("_") or "venue"
+
+
+def _make_custom_venue_key(name: str) -> str:
+    slug = _slugify_venue_key(name)
+    slug = re.sub(r"^(?:custom_)+", "custom_", slug)
+    return slug if slug.startswith("custom_") else f"custom_{slug}"
 
 
 def _load_catalog_json(preset_path: str | Path | None = None) -> dict[str, Any]:
@@ -168,10 +174,32 @@ class VenueRegistry:
     ) -> VenueSpec:
         """Register and persist a custom VenueSpec with its optional 4 bespoke reviewer personas."""
         data = venue.model_dump()
-        if not data.get("key") or not str(data["key"]).strip():
-            data["key"] = f"custom_{_slugify_venue_key(venue.name)}"
+        raw_key = str(data.get("key") or "").strip()
+        if not raw_key:
+            base_key = _make_custom_venue_key(venue.name)
         else:
-            data["key"] = _slugify_venue_key(str(data["key"]))
+            base_key = _slugify_venue_key(raw_key)
+            if base_key == "venue":
+                base_key = _make_custom_venue_key(venue.name)
+            else:
+                base_key = re.sub(r"^(?:custom_)+", "custom_", base_key)
+        norm_name = venue.name.strip().lower()
+        candidate_key = base_key
+        existing = self._custom_venues.get(candidate_key)
+        if existing is not None and existing.name.strip().lower() != norm_name:
+            suffix = 2
+            while True:
+                trial = f"{base_key}_{suffix}"
+                trial_existing = self._custom_venues.get(trial)
+                if trial in self._builtin_venues:
+                    suffix += 1
+                    continue
+                if trial_existing is not None and trial_existing.name.strip().lower() != norm_name:
+                    suffix += 1
+                    continue
+                candidate_key = trial
+                break
+        data["key"] = candidate_key
         data["is_custom"] = True
         if personas is not None:
             data["custom_personas"] = [p.model_dump() for p in personas]
@@ -237,7 +265,7 @@ def synthesize_custom_venue(
             evidence_sources.append("Google Search Grounding")
 
     # Step 3: Structured synthesis via the configured provider
-    suggested_key = f"custom_{_slugify_venue_key(oa_evidence.get('display_name') or clean_name)}"
+    suggested_key = _make_custom_venue_key(oa_evidence.get("display_name") or clean_name)
     prompt_parts = [
         f"Synthesize a rigorous academic peer-review VenueSpec and EXACTLY 4 bespoke, distinct ReviewerPersona profiles for: '{clean_name}'.",
         f"Use `key`: '{suggested_key}', `is_custom`: true.",
@@ -279,7 +307,12 @@ def synthesize_custom_venue(
 
     # Step 4: Merge verified OpenAlex metadata where available and attach the 4 bespoke personas
     venue_dict = synthesized.venue.model_dump()
-    venue_dict["key"] = _slugify_venue_key(venue_dict.get("key") or suggested_key)
+    raw_synth_key = str(venue_dict.get("key") or "").strip()
+    synth_slug = _slugify_venue_key(raw_synth_key) if raw_synth_key else "venue"
+    if synth_slug == "venue":
+        venue_dict["key"] = suggested_key
+    else:
+        venue_dict["key"] = re.sub(r"^(?:custom_)+", "custom_", synth_slug)
     venue_dict["is_custom"] = True
     if oa_evidence.get("found"):
         if not venue_dict.get("publisher") and oa_evidence.get("host_organization_name"):
@@ -297,7 +330,7 @@ def synthesize_custom_venue(
     if not venue_dict.get("category"):
         venue_dict["category"] = "사용자 정의 저널 (Custom)"
 
-    # Normalize persona IDs to guarantee uniqueness
+    # Normalize persona IDs to guarantee uniqueness across all 4 synthesized reviewers
     canonical_ids = ("rev_1_theory", "rev_2_empirical", "rev_3_impact", "rev_4_clarity")
     normalized_personas: list[ReviewerPersona] = []
     seen_ids: set[str] = set()
@@ -305,7 +338,16 @@ def synthesize_custom_venue(
         pdata = persona.model_dump()
         pid = str(pdata.get("id") or "").strip()
         if not pid or pid in seen_ids:
-            pid = canonical_ids[idx]
+            preferred = canonical_ids[idx] if idx < len(canonical_ids) else ""
+            if preferred and preferred not in seen_ids:
+                pid = preferred
+            else:
+                pid = next(
+                    (c for c in canonical_ids if c not in seen_ids),
+                    f"rev_{idx + 1}",
+                )
+                while pid in seen_ids:
+                    pid = f"{pid}_alt"
         seen_ids.add(pid)
         pdata["id"] = pid
         normalized_personas.append(ReviewerPersona.model_validate(pdata))

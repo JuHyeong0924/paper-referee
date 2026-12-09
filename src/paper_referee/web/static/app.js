@@ -6,6 +6,31 @@
   "use strict";
 
   const LANG_STORAGE_KEY = "paper_referee_lang";
+  const SESSION_STORAGE_KEY = "paper_referee_session_id";
+
+  function getOrCreateSessionId() {
+    try {
+      const saved = sessionStorage.getItem(SESSION_STORAGE_KEY);
+      if (saved) return saved;
+    } catch (_err) {
+      // Storage unavailable
+    }
+    const generated = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+      ? crypto.randomUUID()
+      : `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, generated);
+    } catch (_err) {
+      // Storage unavailable
+    }
+    return generated;
+  }
+
+  const SESSION_ID = getOrCreateSessionId();
+
+  function sessionHeaders(extra = {}) {
+    return { "X-Studio-Session": SESSION_ID, ...extra };
+  }
 
   const SECTION_SHADES = {
     "Abstract": "#18181b",
@@ -134,6 +159,7 @@
       btn_add: "추가",
       chk_urls: "외부 링크 검사",
       chk_citations: "참고문헌 · 철회 감사",
+      chk_double_blind: "더블 블라인드 익명성 감사",
       btn_run_stage1: "심사 실행",
       btn_guidelines_short: "투고 규정",
       kv_harness: "원고 하네스",
@@ -141,6 +167,40 @@
       kv_arxiv: "arXiv 분류 추천",
       sec_citation_audit: "참고문헌 검증 및 철회 감사",
       sec_table_audit: "표·통계 일관성 감사",
+      sec_compliance_audit: "더블 블라인드 익명성 · 교차참조 감사",
+      th_comp_cat: "범주",
+      th_comp_sev: "심각도",
+      th_comp_type: "검사 항목",
+      th_comp_target: "대상",
+      th_comp_detail: "상세 진단",
+      rev_section_title: "개정판 전후 비교 · 리버털 검증",
+      rev_section_note: "기준 원고(v1)와 개정 원고(v2)의 분량·섹션 변경률·이슈 해결 여부·인용 변화 및 리버털 이행 여부를 검증합니다.",
+      rev_btn_export: "비교 리포트 저장 (.md)",
+      rev_pane_v1: "기준 원고 (v1)",
+      rev_pane_v2: "개정 원고 (v2)",
+      rev_lbl_v1_file: "v1 원고 파일 (.pdf / .tex / .md)",
+      rev_lbl_v1_bib: "v1 참고문헌 파일 (.bib, 선택)",
+      rev_lbl_v2_file: "v2 원고 파일 (.pdf / .tex / .md)",
+      rev_lbl_v2_bib: "v2 참고문헌 파일 (.bib, 선택)",
+      rev_chk_stage1: "Stage 1 점수 변화 포함",
+      rev_btn_compare: "전후 비교 실행",
+      rev_sec_stage1: "Stage 1 점수 변화",
+      rev_sec_sections: "섹션별 분량 및 텍스트 변경률",
+      rev_sec_issues: "결정론적 이슈 해결 · 지속 · 신규 회귀",
+      rev_sec_bib: "참고문헌 변경 내역",
+      rev_sec_verify: "리버털 이행 검증 (LLM 감사)",
+      rev_verify_hint: "공허한 약속(Hollow Claim) 및 신규 회귀 탐지",
+      rev_lbl_comments: "심사위원 코멘트 (필수)",
+      rev_ph_comments: "Reviewer 1:\nW1: Table 1에 표준편차가 누락되었습니다.\nQ1: 학습률 스케줄을 명시하세요.",
+      rev_lbl_rebuttal: "저자 리버털 / 답변서 (선택)",
+      rev_ph_rebuttal: "R1-W1: Table 1에 5-seed 표준편차를 추가했습니다.",
+      rev_btn_verify: "이행 검증 실행",
+      err_rev_files: "기준 원고(v1)와 개정 원고(v2) 파일을 모두 선택해 주세요.",
+      loading_rev_compare: "v1 ↔ v2 전후 비교 분석 중...",
+      err_rev_compare: "전후 비교 실패",
+      err_rev_comments: "검증할 심사위원 코멘트를 입력해 주세요.",
+      err_rev_verify_start: "이행 검증 시작 오류",
+      err_rev_export: "비교 리포트 내보내기 실패",
       btn_upgrade_bib: "BibTeX 업그레이드",
       btn_download_bib: ".bib 다운로드",
       btn_copy_bib: "복사",
@@ -259,6 +319,7 @@
       btn_add: "Add",
       chk_urls: "Check External URLs",
       chk_citations: "Citation & Retraction Audit",
+      chk_double_blind: "Double-Blind Anonymity Audit",
       btn_run_stage1: "Run Screening",
       btn_guidelines_short: "Guidelines",
       kv_harness: "Harness Audit",
@@ -266,6 +327,40 @@
       kv_arxiv: "arXiv Category",
       sec_citation_audit: "Citation & Retraction Audit",
       sec_table_audit: "Table & Statistical Consistency Audit",
+      sec_compliance_audit: "Double-Blind Anonymity & Cross-Reference Audit",
+      th_comp_cat: "Category",
+      th_comp_sev: "Severity",
+      th_comp_type: "Check",
+      th_comp_target: "Target",
+      th_comp_detail: "Diagnostic Detail",
+      rev_section_title: "Revision Comparison & Rebuttal Verification",
+      rev_section_note: "Compare base (v1) vs revised (v2) word deltas, section change ratios, issue resolution, bibliography updates, and rebuttal fulfillment.",
+      rev_btn_export: "Export Comparison (.md)",
+      rev_pane_v1: "Base Manuscript (v1)",
+      rev_pane_v2: "Revised Manuscript (v2)",
+      rev_lbl_v1_file: "v1 Manuscript (.pdf / .tex / .md)",
+      rev_lbl_v1_bib: "v1 Bibliography (.bib, optional)",
+      rev_lbl_v2_file: "v2 Manuscript (.pdf / .tex / .md)",
+      rev_lbl_v2_bib: "v2 Bibliography (.bib, optional)",
+      rev_chk_stage1: "Include Stage 1 Score Delta",
+      rev_btn_compare: "Compare Revisions",
+      rev_sec_stage1: "Stage 1 Score Shifts",
+      rev_sec_sections: "Section-by-Section Word & Change Deltas",
+      rev_sec_issues: "Deterministic Issue Resolution · Persisting · New Regressions",
+      rev_sec_bib: "Bibliography Changes",
+      rev_sec_verify: "Rebuttal Fulfillment Verification (LLM Audit)",
+      rev_verify_hint: "Detects hollow rebuttal claims and newly introduced v2 regressions",
+      rev_lbl_comments: "Reviewer Comments (Required)",
+      rev_ph_comments: "Reviewer 1:\nW1: Table 1 is missing standard deviations.\nQ1: Clarify the learning-rate schedule.",
+      rev_lbl_rebuttal: "Author Rebuttal / Response Letter (Optional)",
+      rev_ph_rebuttal: "R1-W1: Added 5-seed standard deviations to Table 1.",
+      rev_btn_verify: "Verify Fulfillment",
+      err_rev_files: "Please select both v1 and v2 manuscript files.",
+      loading_rev_compare: "Comparing v1 vs v2 manuscripts...",
+      err_rev_compare: "Revision comparison failed",
+      err_rev_comments: "Please enter reviewer comments to verify.",
+      err_rev_verify_start: "Failed to start rebuttal verification",
+      err_rev_export: "Failed to export comparison report",
       btn_upgrade_bib: "Upgrade Preprint BibTeX",
       btn_download_bib: "Download .bib",
       btn_copy_bib: "Copy",
@@ -376,10 +471,12 @@
     loadedManuscript: null,
     lastStage1Report: null,
     lastBibUpgrade: null,
+    lastRevisionDiff: null,
     lastMermaidText: "",
     lastVenueFits: [],
     venueRankExpanded: false,
     activePollTimer: null,
+    revisionPollTimer: null,
     baseUrlManuallyShown: false,
   };
 
@@ -469,6 +566,7 @@
 
     checkUrlsToggle: document.getElementById("checkUrlsToggle"),
     checkCitationsToggle: document.getElementById("checkCitationsToggle"),
+    doubleBlindToggle: document.getElementById("doubleBlindToggle"),
     stage1Status: document.getElementById("stage1Status"),
     runStage1Btn: document.getElementById("runStage1Btn"),
 
@@ -480,6 +578,10 @@
     tableAuditNote: document.getElementById("tableAuditNote"),
     tableAuditWarnings: document.getElementById("tableAuditWarnings"),
     tableAuditWrap: document.getElementById("tableAuditWrap"),
+    complianceAuditBox: document.getElementById("complianceAuditBox"),
+    complianceAuditBadges: document.getElementById("complianceAuditBadges"),
+    complianceAuditWarnings: document.getElementById("complianceAuditWarnings"),
+    complianceAuditWrap: document.getElementById("complianceAuditWrap"),
     stage2Section: document.getElementById("stage2Section"),
     headerExportBtn: document.getElementById("headerExportBtn"),
     exportMdBtn: document.getElementById("exportMdBtn"),
@@ -489,6 +591,31 @@
     stage2Status: document.getElementById("stage2Status"),
     runStage2Btn: document.getElementById("runStage2Btn"),
     deepOutput: document.getElementById("deepOutput"),
+
+    revisionSection: document.getElementById("revisionSection"),
+    revV1FileInput: document.getElementById("revV1FileInput"),
+    revV1BibInput: document.getElementById("revV1BibInput"),
+    revV2FileInput: document.getElementById("revV2FileInput"),
+    revV2BibInput: document.getElementById("revV2BibInput"),
+    revDoubleBlindToggle: document.getElementById("revDoubleBlindToggle"),
+    revCitationsToggle: document.getElementById("revCitationsToggle"),
+    revWithStage1Toggle: document.getElementById("revWithStage1Toggle"),
+    revisionCompareStatus: document.getElementById("revisionCompareStatus"),
+    runRevisionCompareBtn: document.getElementById("runRevisionCompareBtn"),
+    exportRevisionMdBtn: document.getElementById("exportRevisionMdBtn"),
+    revisionResultWrap: document.getElementById("revisionResultWrap"),
+    revisionMetricStrip: document.getElementById("revisionMetricStrip"),
+    revisionStage1DeltaBox: document.getElementById("revisionStage1DeltaBox"),
+    revisionStage1Summary: document.getElementById("revisionStage1Summary"),
+    revisionStage1Wrap: document.getElementById("revisionStage1Wrap"),
+    revisionSectionWrap: document.getElementById("revisionSectionWrap"),
+    revisionIssuesWrap: document.getElementById("revisionIssuesWrap"),
+    revisionBibWrap: document.getElementById("revisionBibWrap"),
+    reviewerCommentsInput: document.getElementById("reviewerCommentsInput"),
+    authorRebuttalInput: document.getElementById("authorRebuttalInput"),
+    rebuttalVerifyStatus: document.getElementById("rebuttalVerifyStatus"),
+    runRebuttalVerifyBtn: document.getElementById("runRebuttalVerifyBtn"),
+    rebuttalVerifyOutput: document.getElementById("rebuttalVerifyOutput"),
   };
 
   function escapeHtml(str) {
@@ -518,6 +645,14 @@
       api_key: apiKey || null,
       base_url: baseUrl || null,
     };
+  }
+
+  function displayStage1Model(pCfg) {
+    return pCfg.stage1_model || (state.providers[pCfg.provider] && state.providers[pCfg.provider].stage1_default) || pCfg.provider;
+  }
+
+  function displayStage2Model(pCfg) {
+    return pCfg.stage2_model || (state.providers[pCfg.provider] && state.providers[pCfg.provider].stage2_default) || pCfg.provider;
   }
 
   // -------------------------------------------------------------------
@@ -579,6 +714,9 @@
     if (state.lastStage1Report) {
       renderStage1(state.lastStage1Report, state.lastMermaidText, { preserveStage2: true });
     }
+    if (state.lastRevisionDiff) {
+      renderRevisionDiff(state.lastRevisionDiff);
+    }
   }
 
   // -------------------------------------------------------------------
@@ -626,13 +764,36 @@
     const closeTable = () => { if (inTable) { out.push("</tbody></table>"); inTable = false; } };
 
     const fmtInline = (txt) => {
-      let h = escapeHtml(txt);
-      h = h.replace(/\$\$([^$]+)\$\$/g, (_, e) => formatMathExpr(e));
-      h = h.replace(/(?<!\\)\$(?!\s|\d+(?:[.,]\d+)?(?:\s|\/|,|\)|$))([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, e) => formatMathExpr(e));
-      h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-      h = h.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      h = h.replace(/(?<!\*)\*([^*]+?)\*(?!\*)/g, "<em>$1</em>");
-      h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
+      let h = escapeHtml(txt).replace(/\u0000/g, "");
+      const tokens = [];
+      const stash = (frag) => {
+        const idx = tokens.length;
+        tokens.push(frag);
+        return `\u0000TOK${idx}\u0000`;
+      };
+      const fmtEmphasisAndMath = (seg) => {
+        let s = seg;
+        s = s.replace(/\$\$([^$]+)\$\$/g, (_, e) => stash(formatMathExpr(e)));
+        s = s.replace(/(?<!\\)\$(?!\s|\d+(?:[.,]\d+)?(?:\s|\/|,|\)|$))([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, e) => stash(formatMathExpr(e)));
+        s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/(?<!\*)\*([^*]+?)\*(?!\*)/g, "<em>$1</em>");
+        return s;
+      };
+      h = h.replace(/`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, code, label, url) => {
+        if (code !== undefined) {
+          return stash(`<code>${code}</code>`);
+        }
+        const safeLabel = fmtEmphasisAndMath(
+          label.replace(/`([^`]+)`/g, (_m, c) => stash(`<code>${c}</code>`))
+        );
+        return stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`);
+      });
+      h = fmtEmphasisAndMath(h);
+      let prev;
+      do {
+        prev = h;
+        h = h.replace(/\u0000TOK(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] ?? "");
+      } while (h !== prev);
       return h;
     };
 
@@ -773,7 +934,7 @@
 
   async function refreshProvidersFromServer() {
     try {
-      const res = await fetch("api/providers");
+      const res = await fetch("api/providers", { headers: sessionHeaders() });
       const data = await res.json();
       if (data.ok) {
         state.providers = data.providers || {};
@@ -792,7 +953,7 @@
     try {
       const res = await fetch("api/list_models", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(currentProviderPayload()),
       });
       const data = await res.json();
@@ -948,9 +1109,10 @@
       Array.from(document.querySelectorAll('input[name="stage2Persona"]:checked')).map(c => c.value)
     );
     const hasExisting = document.querySelectorAll('input[name="stage2Persona"]').length > 0;
+    const hasIntersection = personas.some(p => prevChecked.has(p.id));
     el.personaCheckboxes.innerHTML = personas
       .map(p => {
-        const checked = !hasExisting || prevChecked.has(p.id) ? "checked" : "";
+        const checked = (!hasExisting || !hasIntersection || prevChecked.has(p.id)) ? "checked" : "";
         const displayName = isEn() ? (p.role || p.name) : p.name;
         return `
           <label class="persona-chk-chip">
@@ -963,7 +1125,7 @@
   }
 
   async function loadVenues(selectVenueKey = null) {
-    const res = await fetch("api/venues");
+    const res = await fetch("api/venues", { headers: sessionHeaders() });
     const data = await res.json();
     if (data.ok) {
       applyVenuesPayload(data, selectVenueKey);
@@ -981,7 +1143,7 @@
     try {
       const res = await fetch("api/venues/synthesize", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           journal_name: journalName,
           lang: state.lang,
@@ -1008,7 +1170,10 @@
     if (!vkey) return;
     el.deleteCustomVenueBtn.disabled = true;
     try {
-      const res = await fetch("api/venues/" + encodeURIComponent(vkey), { method: "DELETE" });
+      const res = await fetch("api/venues/" + encodeURIComponent(vkey), {
+        method: "DELETE",
+        headers: sessionHeaders(),
+      });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || t("err_delete"));
       applyVenuesPayload(data);
@@ -1034,7 +1199,7 @@
     try {
       const res = await fetch("api/load_arxiv", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ arxiv_id: arxivId }),
       });
       const data = await res.json();
@@ -1069,7 +1234,11 @@
     el.manuscriptStatus.className = "doc-status";
     el.manuscriptStatus.innerHTML = `<span class="spinner"></span>${escapeHtml(t("loading_upload"))}`;
     try {
-      const res = await fetch("api/upload_manuscript", { method: "POST", body: fd });
+      const res = await fetch("api/upload_manuscript", {
+        method: "POST",
+        headers: sessionHeaders(),
+        body: fd,
+      });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || t("err_upload"));
       state.loadedManuscript = {
@@ -1100,7 +1269,7 @@
     try {
       const res = await fetch("api/journal_guidelines", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           venue_key: vkey,
           lang: state.lang,
@@ -1268,6 +1437,33 @@
     },
   };
 
+  const COMPLIANCE_ISSUE_LABELS = {
+    ko: {
+      pdf_metadata_leak: "PDF 메타데이터 노출",
+      non_anonymous_url: "비익명 외부 링크",
+      author_block_leak: "저자·소속 블록 노출",
+      acknowledgment_or_grant_leak: "사사·연구비 노출",
+      self_citation_phrasing: "1인칭 자기인용 표현",
+      undefined_citation_key: "미정의 인용 키",
+      uncited_bib_entry: "미인용 참고문헌",
+      broken_latex_ref: "깨진 LaTeX 참조",
+      duplicate_latex_label: "중복 LaTeX 라벨",
+      duplicate_bib_entry: "중복 참고문헌",
+    },
+    en: {
+      pdf_metadata_leak: "PDF Metadata Leak",
+      non_anonymous_url: "Non-Anonymous URL",
+      author_block_leak: "Author Block Leak",
+      acknowledgment_or_grant_leak: "Acknowledgment / Grant Leak",
+      self_citation_phrasing: "Self-Citation Phrasing",
+      undefined_citation_key: "Undefined Citation Key",
+      uncited_bib_entry: "Uncited Bib Entry",
+      broken_latex_ref: "Broken LaTeX Ref",
+      duplicate_latex_label: "Duplicate LaTeX Label",
+      duplicate_bib_entry: "Duplicate Bib Entry",
+    },
+  };
+
   function renderBibUpgradeDiff(payload) {
     const box = el.bibUpgradeDiffBox;
     if (!box) return;
@@ -1358,7 +1554,7 @@
     try {
       const res = await fetch("api/upgrade_bibtex", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({}),
       });
       const data = await res.json();
@@ -1460,6 +1656,85 @@
                 <td><span class="sev-label ${escapeHtml(iss.severity)}">${escapeHtml(sevText)}</span></td>
                 <td>${escapeHtml(typeLabels[iss.issue_type] || iss.issue_type)}</td>
                 <td style="font-size:12px; color:var(--ink-secondary);">${escapeHtml(locText)}</td>
+                <td style="font-size:12px; color:var(--ink-secondary);">${escapeHtml(detailText)}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderComplianceAudit(comp) {
+    if (!el.complianceAuditBox) return;
+    const audit = comp || {
+      double_blind_checked: true,
+      issue_count: 0,
+      anonymity_issue_count: 0,
+      crossref_issue_count: 0,
+      issues: [],
+      warnings: [],
+      warnings_en: [],
+    };
+    const issues = audit.issues || [];
+    const errCnt = issues.filter(it => it.severity === "error").length;
+    const warnCnt = issues.filter(it => it.severity !== "error").length;
+    const modeTag = audit.double_blind_checked
+      ? (isEn() ? "Double-Blind ON" : "더블 블라인드 ON")
+      : (isEn() ? "Single-Blind" : "싱글 블라인드");
+
+    el.complianceAuditBadges.innerHTML = `
+      <span class="cite-cnt-muted">${escapeHtml(modeTag)}</span>
+      <span class="${audit.anonymity_issue_count > 0 ? "cite-cnt-err" : "cite-cnt-ok"}">${isEn() ? "Anonymity" : "익명성"} ${audit.anonymity_issue_count}</span>
+      <span class="${audit.crossref_issue_count > 0 ? "cite-cnt-warn" : "cite-cnt-ok"}">${isEn() ? "Cross-Ref" : "교차참조"} ${audit.crossref_issue_count}</span>
+      <span class="${errCnt > 0 ? "cite-cnt-err" : "cite-cnt-muted"}">${isEn() ? "Errors" : "오류"} ${errCnt}</span>
+      <span class="${warnCnt > 0 ? "cite-cnt-warn" : "cite-cnt-muted"}">${isEn() ? "Warnings" : "경고"} ${warnCnt}</span>
+    `;
+
+    const warnList = isEn() ? (audit.warnings_en || []) : (audit.warnings || []);
+    if (warnList.length) {
+      el.complianceAuditWarnings.classList.remove("hidden");
+      el.complianceAuditWarnings.innerHTML = warnList.map(w => `<div>${escapeHtml(w)}</div>`).join("");
+    } else {
+      el.complianceAuditWarnings.classList.add("hidden");
+      el.complianceAuditWarnings.innerHTML = "";
+    }
+
+    if (!issues.length) {
+      const emptyMsg = isEn()
+        ? "No double-blind anonymity or cross-reference integrity issues detected."
+        : "탐지된 더블 블라인드 익명성 위반 또는 교차참조 무결성 이슈가 없습니다.";
+      el.complianceAuditWrap.innerHTML = `<div style="padding:12px; font-size:12px; color:var(--muted);">${escapeHtml(emptyMsg)}</div>`;
+      return;
+    }
+
+    const typeLabels = isEn() ? COMPLIANCE_ISSUE_LABELS.en : COMPLIANCE_ISSUE_LABELS.ko;
+    el.complianceAuditWrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>${escapeHtml(t("th_comp_cat"))}</th>
+            <th>${escapeHtml(t("th_comp_sev"))}</th>
+            <th>${escapeHtml(t("th_comp_type"))}</th>
+            <th>${escapeHtml(t("th_comp_target"))}</th>
+            <th>${escapeHtml(t("th_comp_detail"))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${issues.map(iss => {
+            const isErr = iss.severity === "error";
+            const rowCls = isErr ? "tbl-row-err" : "tbl-row-warn";
+            const catText = iss.category === "anonymity"
+              ? (isEn() ? "Anonymity" : "익명성")
+              : (isEn() ? "Cross-Ref" : "교차참조");
+            const sevText = isErr ? (isEn() ? "Error" : "오류") : (isEn() ? "Warning" : "경고");
+            const detailText = isEn() ? (iss.detail_en || iss.detail_ko) : (iss.detail_ko || iss.detail_en);
+            return `
+              <tr class="${rowCls}">
+                <td>${escapeHtml(catText)}</td>
+                <td><span class="sev-label ${escapeHtml(iss.severity)}">${escapeHtml(sevText)}</span></td>
+                <td>${escapeHtml(typeLabels[iss.issue_type] || iss.issue_type)}</td>
+                <td class="num"><code>${escapeHtml((iss.target || "-").slice(0, 64))}</code></td>
                 <td style="font-size:12px; color:var(--ink-secondary);">${escapeHtml(detailText)}</td>
               </tr>
             `;
@@ -1788,6 +2063,7 @@
       renderBibUpgradeDiff(state.lastBibUpgrade);
     }
     renderTableAudit(h.table_audit);
+    renderComplianceAudit(h.compliance_audit);
 
     // 4-Reviewer Panel
     const profileDisplay = formatProfileLabel(report.persona_profile, report.persona_profile_label);
@@ -1917,17 +2193,19 @@
     el.runStage2Btn.disabled = true;
     el.headerExportBtn.disabled = true;
     const pCfg = currentProviderPayload();
+    const s1ModelLabel = displayStage1Model(pCfg);
     el.stage1Status.innerHTML = isEn()
-      ? `<span class="spinner"></span>Running ${escapeHtml(pCfg.stage1_model)} screening...`
-      : `<span class="spinner"></span>${escapeHtml(pCfg.stage1_model)} 심사 실행 중...`;
+      ? `<span class="spinner"></span>Running ${escapeHtml(s1ModelLabel)} screening...`
+      : `<span class="spinner"></span>${escapeHtml(s1ModelLabel)} 심사 실행 중...`;
     try {
       const res = await fetch("api/stage1", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           venue_key: el.venueSelect.value,
           check_urls: el.checkUrlsToggle.checked,
           check_citations: el.checkCitationsToggle.checked,
+          double_blind: el.doubleBlindToggle ? el.doubleBlindToggle.checked : true,
           lang: state.lang,
           ...pCfg,
         }),
@@ -1964,18 +2242,19 @@
     stopStage2Polling();
     state.stage2HasRun = true;
     const pCfg = currentProviderPayload();
+    const s2ModelLabel = displayStage2Model(pCfg);
     const personaIds = Array.from(document.querySelectorAll('input[name="stage2Persona"]:checked')).map(c => c.value);
 
     el.runStage2Btn.disabled = true;
     el.stage2Status.innerHTML = isEn()
-      ? `<span class="spinner"></span>Starting ${escapeHtml(pCfg.stage2_model)}...`
-      : `<span class="spinner"></span>${escapeHtml(pCfg.stage2_model)} 생성 시작 중...`;
+      ? `<span class="spinner"></span>Starting ${escapeHtml(s2ModelLabel)}...`
+      : `<span class="spinner"></span>${escapeHtml(s2ModelLabel)} 생성 시작 중...`;
 
     let jobId = null;
     try {
       const startRes = await fetch("api/stage2/start", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           venue_key: el.venueSelect.value,
           mode: state.activeActionMode,
@@ -2003,7 +2282,9 @@
       if (pollInFlight) return;
       pollInFlight = true;
       try {
-        const res = await fetch("api/stage2/status/" + encodeURIComponent(jobId));
+        const res = await fetch("api/stage2/status/" + encodeURIComponent(jobId), {
+          headers: sessionHeaders(),
+        });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || t("err_stage2_poll"));
 
@@ -2021,15 +2302,15 @@
 
         if (data.status === "running") {
           el.stage2Status.innerHTML = isEn()
-            ? `<span class="spinner"></span>Generating with ${escapeHtml(pCfg.stage2_model)} (${elapsedSec}s · ${data.chunks_count || 0} chunks)...`
-            : `<span class="spinner"></span>${escapeHtml(pCfg.stage2_model)} 작성 중 (${elapsedSec}s · ${data.chunks_count || 0} chunks)...`;
+            ? `<span class="spinner"></span>Generating with ${escapeHtml(s2ModelLabel)} (${elapsedSec}s · ${data.chunks_count || 0} chunks)...`
+            : `<span class="spinner"></span>${escapeHtml(s2ModelLabel)} 작성 중 (${elapsedSec}s · ${data.chunks_count || 0} chunks)...`;
         } else if (data.status === "done") {
           stopStage2Polling();
           el.deepOutput.classList.remove("hidden");
           el.deepOutput.innerHTML = renderSimpleMarkdown(partialText);
           el.stage2Status.textContent = isEn()
-            ? `${pCfg.stage2_model} complete (${Number(data.elapsed_sec || 0).toFixed(1)}s · ${data.chunks_count || 0} chunks)`
-            : `${pCfg.stage2_model} 완료 (${Number(data.elapsed_sec || 0).toFixed(1)}s · ${data.chunks_count || 0} chunks)`;
+            ? `${s2ModelLabel} complete (${Number(data.elapsed_sec || 0).toFixed(1)}s · ${data.chunks_count || 0} chunks)`
+            : `${s2ModelLabel} 완료 (${Number(data.elapsed_sec || 0).toFixed(1)}s · ${data.chunks_count || 0} chunks)`;
           el.runStage2Btn.disabled = false;
         } else if (data.status === "error") {
           stopStage2Polling();
@@ -2053,7 +2334,7 @@
     try {
       const res = await fetch("api/export_markdown", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ lang: state.lang }),
       });
       if (!res.ok) {
@@ -2074,6 +2355,298 @@
       URL.revokeObjectURL(url);
     } catch (err) {
       el.stage2Status.textContent = `${t("err_export_prefix")}: ${err.message}`;
+    }
+  }
+
+  // -------------------------------------------------------------------
+  // Revision Comparison (v1 vs v2) & Rebuttal Fulfillment Verification
+  // -------------------------------------------------------------------
+  function stopRevisionPolling() {
+    if (state.revisionPollTimer !== null) {
+      clearInterval(state.revisionPollTimer);
+      state.revisionPollTimer = null;
+    }
+  }
+
+  function fmtSignedInt(n) {
+    const num = Number(n || 0);
+    const sign = num > 0 ? "+" : "";
+    return `${sign}${fmtInt(num)}`;
+  }
+
+  function renderRevisionDiff(diff) {
+    if (!diff || !el.revisionResultWrap) return;
+    state.lastRevisionDiff = diff;
+    el.revisionResultWrap.classList.remove("hidden");
+    if (el.exportRevisionMdBtn) {
+      el.exportRevisionMdBtn.disabled = false;
+    }
+
+    const resolved = isEn() ? (diff.resolved_issues_en || []) : (diff.resolved_issues || []);
+    const persisting = isEn() ? (diff.persisting_issues_en || []) : (diff.persisting_issues || []);
+    const newlyAdded = isEn() ? (diff.new_issues_en || []) : (diff.new_issues || []);
+    const changePct = (Number(diff.overall_change_ratio || 0) * 100).toFixed(1);
+    const scoreCellVal = diff.has_stage1_delta && diff.overall_score_delta !== null
+      ? `${Number(diff.overall_score_before).toFixed(1)} → ${Number(diff.overall_score_after).toFixed(1)} (${Number(diff.overall_score_delta) >= 0 ? "+" : ""}${Number(diff.overall_score_delta).toFixed(1)})`
+      : (isEn() ? "Deterministic Only" : "결정론 비교");
+
+    el.revisionMetricStrip.innerHTML = isEn()
+      ? `
+        <div class="stat-cell"><div class="stat-k">Abstract Words</div><div class="stat-v num">${fmtInt(diff.abstract_words_before)} → ${fmtInt(diff.abstract_words_after)} (${fmtSignedInt(diff.abstract_word_delta)})</div></div>
+        <div class="stat-cell"><div class="stat-k">Body Words</div><div class="stat-v num">${fmtInt(diff.body_words_before)} → ${fmtInt(diff.body_words_after)} (${fmtSignedInt(diff.body_word_delta)})</div></div>
+        <div class="stat-cell"><div class="stat-k">Text Change Ratio</div><div class="stat-v num">${changePct}%</div></div>
+        <div class="stat-cell"><div class="stat-k">Issues (Res / Pers / New)</div><div class="stat-v num"><span class="cite-cnt-ok">${resolved.length}</span> / <span class="cite-cnt-warn">${persisting.length}</span> / <span class="${newlyAdded.length > 0 ? "cite-cnt-err" : "cite-cnt-muted"}">${newlyAdded.length}</span></div></div>
+        <div class="stat-cell"><div class="stat-k">Stage 1 Score Shift</div><div class="stat-v num">${escapeHtml(scoreCellVal)}</div></div>
+      `
+      : `
+        <div class="stat-cell"><div class="stat-k">초록 단어 수</div><div class="stat-v num">${fmtInt(diff.abstract_words_before)} → ${fmtInt(diff.abstract_words_after)} (${fmtSignedInt(diff.abstract_word_delta)})</div></div>
+        <div class="stat-cell"><div class="stat-k">본문 단어 수</div><div class="stat-v num">${fmtInt(diff.body_words_before)} → ${fmtInt(diff.body_words_after)} (${fmtSignedInt(diff.body_word_delta)})</div></div>
+        <div class="stat-cell"><div class="stat-k">전체 텍스트 변경률</div><div class="stat-v num">${changePct}%</div></div>
+        <div class="stat-cell"><div class="stat-k">이슈 (해결 / 지속 / 신규)</div><div class="stat-v num"><span class="cite-cnt-ok">${resolved.length}</span> / <span class="cite-cnt-warn">${persisting.length}</span> / <span class="${newlyAdded.length > 0 ? "cite-cnt-err" : "cite-cnt-muted"}">${newlyAdded.length}</span></div></div>
+        <div class="stat-cell"><div class="stat-k">Stage 1 점수 변화</div><div class="stat-v num">${escapeHtml(scoreCellVal)}</div></div>
+      `;
+
+    if (diff.has_stage1_delta) {
+      el.revisionStage1DeltaBox.classList.remove("hidden");
+      const vBefore = isEn() ? diff.verdict_before : (diff.verdict_before_ko || diff.verdict_before);
+      const vAfter = isEn() ? diff.verdict_after : (diff.verdict_after_ko || diff.verdict_after);
+      el.revisionStage1Summary.textContent = `${vBefore || "-"} → ${vAfter || "-"}`;
+      const rows = [
+        ...(diff.reviewer_deltas || []).map(r => ({ group: isEn() ? "Reviewer" : "심사위원", ...r })),
+        ...(diff.part_deltas || []).map(p => ({ group: isEn() ? "Part" : "파트", ...p })),
+      ];
+      el.revisionStage1Wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>${isEn() ? "Dimension" : "구분"}</th>
+              <th>${isEn() ? "Item" : "항목"}</th>
+              <th>v1</th>
+              <th>v2</th>
+              <th>${isEn() ? "Delta" : "변화량"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(item => `
+              <tr>
+                <td class="mono-muted">${escapeHtml(item.group)}</td>
+                <td>${escapeHtml(isEn() ? (item.label_en || item.key) : item.label)}</td>
+                <td class="num">${Number(item.score_before).toFixed(1)}</td>
+                <td class="num">${Number(item.score_after).toFixed(1)}</td>
+                <td class="num">${fmtDelta(item.score_delta, 1)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    } else {
+      el.revisionStage1DeltaBox.classList.add("hidden");
+      el.revisionStage1Wrap.innerHTML = "";
+    }
+
+    const secDeltas = diff.section_deltas || [];
+    el.revisionSectionWrap.innerHTML = secDeltas.length
+      ? `
+        <table>
+          <thead>
+            <tr>
+              <th>${isEn() ? "Section" : "섹션"}</th>
+              <th>${isEn() ? "v1 Words" : "v1 단어"}</th>
+              <th>${isEn() ? "v2 Words" : "v2 단어"}</th>
+              <th>${isEn() ? "Delta" : "증감"}</th>
+              <th>${isEn() ? "Change Ratio" : "변경률"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${secDeltas.map(sd => `
+              <tr>
+                <td><strong>${escapeHtml(sd.section)}</strong></td>
+                <td class="num">${fmtInt(sd.words_before)}</td>
+                <td class="num">${fmtInt(sd.words_after)}</td>
+                <td class="num">${fmtSignedInt(sd.word_delta)}</td>
+                <td class="num">${(Number(sd.change_ratio || 0) * 100).toFixed(1)}%</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `
+      : `<div style="padding:12px; font-size:12px; color:var(--muted);">${escapeHtml(isEn() ? "No section breakdown detected." : "검출된 섹션 분량 정보가 없습니다.")}</div>`;
+
+    const renderListCol = (cls, title, items, emptyText) => `
+      <div class="rev-issue-col ${cls}">
+        <div class="rev-issue-col-head">
+          <span>${escapeHtml(title)}</span>
+          <span class="mono-muted num">${items.length}</span>
+        </div>
+        ${items.length
+          ? `<ul class="rev-issue-list">${items.map(it => `<li>${escapeHtml(it)}</li>`).join("")}</ul>`
+          : `<div style="font-size:12px; color:var(--muted);">${escapeHtml(emptyText)}</div>`}
+      </div>
+    `;
+
+    const noneTxt = isEn() ? "None" : "없음";
+    el.revisionIssuesWrap.innerHTML =
+      renderListCol("col-resolved", isEn() ? "Resolved Issues" : "해결된 이슈", resolved, noneTxt) +
+      renderListCol("col-persisting", isEn() ? "Persisting Issues" : "미해결 지속 이슈", persisting, noneTxt) +
+      renderListCol("col-new", isEn() ? "New Regressions" : "신규 발생 회귀", newlyAdded, noneTxt);
+
+    el.revisionBibWrap.innerHTML =
+      renderListCol("col-resolved", isEn() ? "Added Citations" : "신규 추가 인용", diff.added_citations || [], noneTxt) +
+      renderListCol("col-persisting", isEn() ? "Removed Citations" : "삭제된 인용", diff.removed_citations || [], noneTxt) +
+      renderListCol("col-resolved", isEn() ? "Upgraded Preprints" : "출판본 업그레이드", diff.upgraded_citations || [], noneTxt);
+  }
+
+  async function runRevisionCompare() {
+    if (!el.revV1FileInput.files?.length || !el.revV2FileInput.files?.length) {
+      el.revisionCompareStatus.textContent = t("err_rev_files");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("v1_file", el.revV1FileInput.files[0]);
+    fd.append("v2_file", el.revV2FileInput.files[0]);
+    if (el.revV1BibInput.files?.length) fd.append("v1_bib", el.revV1BibInput.files[0]);
+    if (el.revV2BibInput.files?.length) fd.append("v2_bib", el.revV2BibInput.files[0]);
+    fd.append("venue_key", el.venueSelect.value || "neurips_icml");
+    fd.append("double_blind", String(el.revDoubleBlindToggle ? el.revDoubleBlindToggle.checked : true));
+    fd.append("check_citations", String(el.revCitationsToggle ? el.revCitationsToggle.checked : true));
+    fd.append("with_stage1", String(el.revWithStage1Toggle ? el.revWithStage1Toggle.checked : false));
+    fd.append("lang", state.lang);
+    const pCfg = currentProviderPayload();
+    fd.append("provider", pCfg.provider);
+    if (pCfg.stage1_model) fd.append("stage1_model", pCfg.stage1_model);
+    if (pCfg.stage2_model) fd.append("stage2_model", pCfg.stage2_model);
+    if (pCfg.api_key) fd.append("api_key", pCfg.api_key);
+    if (pCfg.base_url) fd.append("base_url", pCfg.base_url);
+
+    el.runRevisionCompareBtn.disabled = true;
+    el.revisionCompareStatus.innerHTML = `<span class="spinner"></span>${escapeHtml(t("loading_rev_compare"))}`;
+    try {
+      const res = await fetch("api/revision/compare", {
+        method: "POST",
+        headers: sessionHeaders(),
+        body: fd,
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || t("err_rev_compare"));
+      renderRevisionDiff(data.diff);
+      el.rebuttalVerifyOutput.classList.add("hidden");
+      el.revisionCompareStatus.textContent = isEn() ? "Comparison complete" : "비교 완료";
+    } catch (err) {
+      el.revisionCompareStatus.textContent = `${t("err_prefix")}: ${err.message}`;
+    } finally {
+      el.runRevisionCompareBtn.disabled = false;
+    }
+  }
+
+  async function runRebuttalVerify() {
+    const comments = (el.reviewerCommentsInput.value || "").trim();
+    if (!comments) {
+      el.rebuttalVerifyStatus.textContent = t("err_rev_comments");
+      return;
+    }
+    stopRevisionPolling();
+    const pCfg = currentProviderPayload();
+    const s2ModelLabel = displayStage2Model(pCfg);
+    el.runRebuttalVerifyBtn.disabled = true;
+    el.rebuttalVerifyStatus.innerHTML = isEn()
+      ? `<span class="spinner"></span>Starting rebuttal verification (${escapeHtml(s2ModelLabel)})...`
+      : `<span class="spinner"></span>${escapeHtml(s2ModelLabel)} 리버털 이행 검증 시작 중...`;
+
+    let jobId = null;
+    try {
+      const startRes = await fetch("api/revision/verify_start", {
+        method: "POST",
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          venue_key: el.venueSelect.value || "neurips_icml",
+          reviewer_comments: comments,
+          author_rebuttal: (el.authorRebuttalInput.value || "").trim(),
+          lang: state.lang,
+          ...pCfg,
+        }),
+      });
+      const startData = await startRes.json();
+      if (!startData.ok) throw new Error(startData.error || t("err_rev_verify_start"));
+      jobId = startData.job_id;
+    } catch (err) {
+      el.rebuttalVerifyStatus.textContent = `${t("err_prefix")}: ${err.message}`;
+      el.runRebuttalVerifyBtn.disabled = false;
+      return;
+    }
+
+    let lastLen = 0;
+    let pollInFlight = false;
+    const pollOnce = async () => {
+      if (pollInFlight) return;
+      pollInFlight = true;
+      try {
+        const res = await fetch("api/stage2/status/" + encodeURIComponent(jobId), {
+          headers: sessionHeaders(),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || t("err_stage2_poll"));
+        const elapsedSec = Math.floor(Number(data.elapsed_sec || 0));
+        const partialText = data.text || "";
+        if (partialText && partialText.length !== lastLen) {
+          lastLen = partialText.length;
+          el.rebuttalVerifyOutput.classList.remove("hidden");
+          el.rebuttalVerifyOutput.innerHTML = renderSimpleMarkdown(partialText);
+        }
+        if (data.status === "running") {
+          el.rebuttalVerifyStatus.innerHTML = isEn()
+            ? `<span class="spinner"></span>Auditing fulfillment (${elapsedSec}s · ${data.chunks_count || 0} chunks)...`
+            : `<span class="spinner"></span>이행 여부 검증 중 (${elapsedSec}s · ${data.chunks_count || 0} chunks)...`;
+        } else if (data.status === "done") {
+          stopRevisionPolling();
+          el.rebuttalVerifyOutput.classList.remove("hidden");
+          el.rebuttalVerifyOutput.innerHTML = renderSimpleMarkdown(partialText);
+          el.rebuttalVerifyStatus.textContent = isEn()
+            ? `Verification complete (${Number(data.elapsed_sec || 0).toFixed(1)}s)`
+            : `이행 검증 완료 (${Number(data.elapsed_sec || 0).toFixed(1)}s)`;
+          el.runRebuttalVerifyBtn.disabled = false;
+        } else if (data.status === "error") {
+          stopRevisionPolling();
+          el.rebuttalVerifyStatus.textContent = `${t("err_prefix")}: ${data.error || t("err_stage2_gen")}`;
+          el.runRebuttalVerifyBtn.disabled = false;
+        }
+      } catch (err) {
+        stopRevisionPolling();
+        el.rebuttalVerifyStatus.textContent = `${t("err_prefix")}: ${err.message}`;
+        el.runRebuttalVerifyBtn.disabled = false;
+      } finally {
+        pollInFlight = false;
+      }
+    };
+
+    state.revisionPollTimer = setInterval(pollOnce, 1500);
+    pollOnce();
+  }
+
+  async function exportRevisionMarkdown() {
+    try {
+      const res = await fetch("api/revision/export_markdown", {
+        method: "POST",
+        headers: sessionHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ lang: state.lang }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || t("err_rev_export"));
+      }
+      const mdBlob = await res.blob();
+      const disp = res.headers.get("Content-Disposition") || "";
+      const match = disp.match(/filename="?([^"]+)"?/i);
+      const filename = match ? match[1] : "revision_diff.md";
+      const url = URL.createObjectURL(mdBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      el.revisionCompareStatus.textContent = `${t("err_export_prefix")}: ${err.message}`;
     }
   }
 
@@ -2155,6 +2728,16 @@
     el.runStage2Btn.addEventListener("click", () => runStage2(null));
     el.exportMdBtn.addEventListener("click", exportMarkdownReport);
     el.headerExportBtn.addEventListener("click", exportMarkdownReport);
+
+    if (el.runRevisionCompareBtn) {
+      el.runRevisionCompareBtn.addEventListener("click", runRevisionCompare);
+    }
+    if (el.runRebuttalVerifyBtn) {
+      el.runRebuttalVerifyBtn.addEventListener("click", runRebuttalVerify);
+    }
+    if (el.exportRevisionMdBtn) {
+      el.exportRevisionMdBtn.addEventListener("click", exportRevisionMarkdown);
+    }
   }
 
   async function init() {

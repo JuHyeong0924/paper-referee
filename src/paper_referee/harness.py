@@ -6,15 +6,23 @@ import io
 from pathlib import Path
 import re
 from typing import Any
-import urllib.parse
 import xml.etree.ElementTree as ET
 
 import httpx
 from pypdf import PdfReader
 
 from .citations import audit_citations, parse_bibtex_entries, parse_text_references
+from .compliance import (
+    BOILERPLATE_URL_RULES,
+    _is_boilerplate_url,
+    _strip_latex_comments,
+    _strip_latex_ignored_blocks,
+    _unescape_latex_url,
+    audit_manuscript_compliance,
+)
 from .models import (
     CitationAuditReport,
+    ComplianceAuditReport,
     HarnessReport,
     ManuscriptBundle,
     ManuscriptSourceType,
@@ -25,22 +33,6 @@ from .tables import audit_manuscript_tables
 
 MAX_PDF_SIZE_MB = 50.0
 HARNESS_HEADERS = {"User-Agent": "PaperRefereeHarness/1.0 (+https://openalex.org)"}
-
-BOILERPLATE_URL_RULES: tuple[tuple[str, str], ...] = (
-    ("doi.org", ""),
-    ("dx.doi.org", ""),
-    ("creativecommons.org", ""),
-    ("orcid.org", ""),
-    ("arxiv.org", "/abs"),
-    ("arxiv.org", "/pdf"),
-    ("elsevier.com", "/locate"),
-    ("springer.com", ""),
-    ("ieee.org", "/publications_standards"),
-    ("example.com", ""),
-    ("example.org", ""),
-    ("localhost", ""),
-    ("127.0.0.1", ""),
-)
 
 SECTION_BUCKET_ORDER: tuple[str, ...] = (
     "Abstract",
@@ -60,26 +52,8 @@ def _count_words(text: str) -> int:
     return len(re.findall(r"[A-Za-z0-9가-힣]+(?:[-'’][A-Za-z0-9가-힣]+)*", text))
 
 
-def _is_boilerplate_url(url: str) -> bool:
-    try:
-        parsed = urllib.parse.urlparse(url)
-    except Exception:
-        return True
-    host = (parsed.netloc or "").lower().split(":")[0]
-    path = (parsed.path or "").lower()
-    if not host or "." not in host:
-        return True
-    if any(token in url.lower() for token in ("your-domain", "placeholder", "example-url", "<url>")):
-        return True
-    for domain_rule, path_prefix in BOILERPLATE_URL_RULES:
-        host_match = host == domain_rule or host.endswith("." + domain_rule)
-        if host_match and (not path_prefix or path.startswith(path_prefix)):
-            return True
-    return False
-
-
 def _extract_external_urls(body_text: str, full_text: str, limit: int = 5) -> list[str]:
-    pattern = re.compile(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s<>\"'()\[\]{}]*)?")
+    pattern = re.compile(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s<>\"'()\[\]{}\\]*)?")
 
     def _collect(source_text: str) -> list[str]:
         found: list[str] = []
@@ -191,6 +165,8 @@ def _roman_to_int(roman: str) -> int:
 
 def _classify_heading_bucket(heading_body: str, seen_buckets: set[str]) -> str:
     compact = re.sub(r"[^a-z]", "", heading_body.lower())
+    if compact == "abstract":
+        return "Abstract"
     if any(k in compact for k in ("references", "bibliography", "workscited")):
         return "References"
     if any(k in compact for k in ("appendix", "appendices", "supplementary")):
@@ -297,11 +273,24 @@ def _analyze_sections_and_words(
             cand = _classify_heading_bucket(clean_h, seen_buckets)
             is_anchor = cand in ("Abstract", "References", "Appendix", "Introduction")
             if is_anchor or (seen_intro_or_abstract and clean_h[0].isupper()) or s.startswith("#"):
-                matched_bucket = cand
+                if current_bucket == "Appendix":
+                    if cand == "References" and not s.startswith("###"):
+                        matched_bucket = "References"
+                    elif cand == "Appendix":
+                        matched_bucket = "Appendix"
+                else:
+                    matched_bucket = cand
         elif s.startswith("##") and md_heading_re.match(s):
             m_md = md_heading_re.match(s)
             if m_md:
-                matched_bucket = _classify_heading_bucket(m_md.group(1), seen_buckets)
+                cand = _classify_heading_bucket(m_md.group(1), seen_buckets)
+                if current_bucket == "Appendix":
+                    if cand == "References" and not s.startswith("###"):
+                        matched_bucket = "References"
+                    elif cand == "Appendix":
+                        matched_bucket = "Appendix"
+                else:
+                    matched_bucket = cand
         elif current_bucket not in ("References", "Appendix"):
             looks_like_prose = (
                 s.endswith(".")
@@ -379,43 +368,88 @@ def _analyze_sections_and_words(
     return total_word_count, body_word_count, section_word_counts, sections_text, body_text
 
 
-def _strip_latex_comments(tex: str) -> str:
-    """Remove unescaped LaTeX `%` comments line by line."""
-    cleaned_lines: list[str] = []
-    for line in tex.splitlines():
-        out_chars: list[str] = []
-        i = 0
-        while i < len(line):
-            ch = line[i]
-            if ch == "%":
-                # Count preceding backslashes to distinguish \% from \\%
-                bs = 0
-                j = i - 1
-                while j >= 0 and line[j] == "\\":
-                    bs += 1
-                    j -= 1
-                if bs % 2 == 0:
-                    break
-            out_chars.append(ch)
-            i += 1
-        cleaned_lines.append("".join(out_chars))
-    return "\n".join(cleaned_lines)
-
-
 def _extract_brace_argument(tex: str, command: str) -> str:
-    m = re.search(rf"\\{command}\*?\s*\{{", tex)
-    if not m:
-        return ""
-    start = m.end()
-    depth = 1
-    i = start
-    while i < len(tex) and depth > 0:
-        if tex[i] == "{":
-            depth += 1
-        elif tex[i] == "}":
-            depth -= 1
+    for m in re.finditer(rf"\\{command}(?![a-zA-Z])\*?", tex):
+        pos = _skip_ws(tex, m.end())
+        if pos < len(tex) and tex[pos] == "[":
+            _, pos = _read_balanced(tex, pos, "[", "]")
+            pos = _skip_ws(tex, pos)
+        if pos < len(tex) and tex[pos] == "{":
+            arg, _ = _read_balanced(tex, pos, "{", "}")
+            if arg is not None:
+                return arg.strip()
+    return ""
+
+
+def _unwrap_latex_urls_for_plain_text(body: str) -> str:
+    """Unwrap balanced `\\href{url}{label}` and `\\url{url}` (and unescape LaTeX escapes in URLs)."""
+    out: list[str] = []
+    n = len(body)
+    i = 0
+    while i < n:
+        if body[i] == "\\":
+            if body.startswith("\\href", i) and (i + 5 >= n or not body[i + 5].isalpha()):
+                p = _skip_ws(body, i + 5)
+                if p < n and body[p] == "[":
+                    _, p = _read_balanced(body, p, "[", "]")
+                    p = _skip_ws(body, p)
+                url_arg, p1 = _read_balanced(body, p, "{", "}")
+                if url_arg is not None:
+                    p1_ws = _skip_ws(body, p1)
+                    lbl_arg, p2 = _read_balanced(body, p1_ws, "{", "}")
+                    if lbl_arg is not None:
+                        clean_u = _unescape_latex_url(url_arg)
+                        lbl_clean = lbl_arg.strip()
+                        out.append(f" {lbl_clean} ({clean_u}) " if lbl_clean else f" {clean_u} ")
+                        i = p2
+                        continue
+            elif body.startswith("\\url", i) and (i + 4 >= n or not body[i + 4].isalpha()):
+                p = _skip_ws(body, i + 4)
+                url_arg, p1 = _read_balanced(body, p, "{", "}")
+                if url_arg is not None:
+                    out.append(f" {_unescape_latex_url(url_arg)} ")
+                    i = p1
+                    continue
+        out.append(body[i])
         i += 1
-    return tex[start : i - 1].strip() if depth == 0 else ""
+    result = "".join(out)
+    bare_latex_url_re = re.compile(
+        r"https?://(?:\\(?:textasciitilde(?:\{\s*\})?|[_~%#&])|[^\s<>\"'()\[\]{}\\])+"
+    )
+    return bare_latex_url_re.sub(lambda m: _unescape_latex_url(m.group(0)), result)
+
+
+def _replace_latex_heading_cmds(body: str) -> str:
+    """Convert balanced `\\section`, `\\subsection`, and `\\subsubsection` (with optional `[short]`) to Markdown headings."""
+    heading_re = re.compile(r"\\(sub(?:sub)?section|section)(?![a-zA-Z])\*?")
+    out: list[str] = []
+    pos = 0
+    n = len(body)
+    while pos < n:
+        m = heading_re.search(body, pos)
+        if not m:
+            out.append(body[pos:])
+            break
+        out.append(body[pos : m.start()])
+        cmd = m.group(1)
+        cur = _skip_ws(body, m.end())
+        if cur < n and body[cur] == "[":
+            _, cur = _read_balanced(body, cur, "[", "]")
+            cur = _skip_ws(body, cur)
+        title_arg, end_cur = _read_balanced(body, cur, "{", "}")
+        if title_arg is not None:
+            single_line = re.sub(r"\s+", " ", title_arg.replace("\\\\", " ").replace("~", " ")).strip()
+            if cmd == "section":
+                out.append(f"\n## {single_line}\n")
+            elif cmd == "subsection":
+                out.append(f"\n### {single_line}\n")
+            else:
+                out.append(f"\n{single_line}\n")
+            pos = end_cur
+        else:
+            out.append(m.group(0))
+            pos = m.end()
+    return "".join(out)
 
 
 def _latex_to_plain_text(tex: str) -> str:
@@ -423,41 +457,446 @@ def _latex_to_plain_text(tex: str) -> str:
     body_match = re.search(r"\\begin\{document\}(.*?)\\end\{document\}", tex, flags=re.DOTALL)
     body = body_match.group(1) if body_match else tex
 
-    # Preserve URLs inside \url{...} and \href{url}{text}
-    body = re.sub(r"\\href\{([^{}]+)\}\{([^{}]*)\}", r"\2 (\1)", body)
-    body = re.sub(r"\\url\{([^{}]+)\}", r"\1", body)
+    # Preserve URLs inside balanced \url{...} and \href{url}{text} with unescaped URL characters
+    body = _unwrap_latex_urls_for_plain_text(body)
 
-    # Convert \section{Title} into Markdown-style headings for uniform section parsing
-    body = re.sub(r"\\section\*?\{([^{}]+)\}", r"\n## \1\n", body)
-    body = re.sub(r"\\subsection\*?\{([^{}]+)\}", r"\n### \1\n", body)
-    body = re.sub(r"\\subsubsection\*?\{([^{}]+)\}", r"\n\1\n", body)
+    # Convert balanced \section/\subsection/\subsubsection (with optional [short] and nested macros)
+    body = _replace_latex_heading_cmds(body)
+    body = re.sub(r"\\appendix\b", "\n## Appendix\n", body)
     body = re.sub(r"\\begin\{abstract\}", "\n## Abstract\n", body)
     body = re.sub(r"\\end\{abstract\}", "\n", body)
 
     # Remove non-prose commands and environments metadata
     body = re.sub(r"\\(?:label|ref|eqref|autoref|cref|Cref|cite[a-z]*|includegraphics|usepackage|documentclass|bibliographystyle|bibliography|addbibresource)(?:\[[^\]]*\])?\{[^{}]*\}", " ", body)
     body = re.sub(r"\\(?:begin|end)\{[a-zA-Z*]+\}(?:\[[^\]]*\])?", "\n", body)
-    body = re.sub(r"\\[a-zA-Z]+\*?\{([^{}]*)\}", r"\1", body)
+    for _ in range(6):
+        prev = body
+        body = re.sub(r"\\[a-zA-Z]+\*?\{([^{}]*)\}", r"\1", body)
+        if body == prev:
+            break
     body = re.sub(r"\\[a-zA-Z]+\*?", " ", body)
+    body = (
+        body.replace("\\_", "_")
+        .replace("\\%", "%")
+        .replace("\\#", "#")
+        .replace("\\&", "&")
+    )
     body = body.replace("{", "").replace("}", "")
     body = re.sub(r"[ \t]+", " ", body)
     body = re.sub(r"\n{3,}", "\n\n", body)
     return body.strip()
 
 
-def _extract_latex_labels_and_refs(clean_tex: str) -> tuple[list[str], list[str]]:
-    labels = list(dict.fromkeys(m.strip() for m in re.findall(r"\\label\{([^}]+)\}", clean_tex) if m.strip()))
-    ref_raws = re.findall(
-        r"\\(?:ref|eqref|autoref|cref|Cref|nameref|pageref|vref|fref)\{([^}]+)\}",
-        clean_tex,
-    )
+_LATEX_MACRO_DEF_CMDS: frozenset[str] = frozenset(
+    {"newcommand", "renewcommand", "providecommand", "DeclareRobustCommand"}
+)
+_LATEX_TEX_DEF_CMDS: frozenset[str] = frozenset({"def", "gdef", "edef", "xdef"})
+_LATEX_VERBATIM_ENVS: frozenset[str] = frozenset(
+    {"verbatim", "verbatim*", "lstlisting", "minted", "comment"}
+)
+_LATEX_REF_CMDS: frozenset[str] = frozenset(
+    {"ref", "eqref", "autoref", "cref", "Cref", "nameref", "pageref", "vref", "fref"}
+)
+_LATEX_CITE_CMDS: frozenset[str] = frozenset(
+    {
+        "cite",
+        "citep",
+        "citet",
+        "citealp",
+        "citealt",
+        "citeauthor",
+        "citeyear",
+        "citeyearpar",
+        "parencite",
+        "textcite",
+        "autocite",
+        "footcite",
+        "nocite",
+        "Cite",
+        "Citep",
+        "Citet",
+        "Citealp",
+        "Citealt",
+        "Citeauthor",
+        "Parencite",
+        "Textcite",
+        "Autocite",
+        "Footcite",
+    }
+)
+_LATEX_SINGLE_AUTHOR_CMDS: frozenset[str] = frozenset(
+    {
+        "author",
+        "affil",
+        "affiliation",
+        "institute",
+        "email",
+        "thanks",
+        "IEEEauthorblockN",
+        "IEEEauthorblockA",
+    }
+)
+_LATEX_DUAL_AUTHOR_CMDS: frozenset[str] = frozenset({"icmlauthor", "icmlaffiliation"})
+
+
+def _skip_ws(text: str, pos: int) -> int:
+    n = len(text)
+    while pos < n and text[pos].isspace():
+        pos += 1
+    return pos
+
+
+def _has_closing_inline_dollar(text: str, start: int) -> bool:
+    """Return True if an inline `$` at `start` has a matching unescaped `$` before a blank line."""
+    n = len(text)
+    j = start + 1
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "\n" and j + 1 < n and text[j + 1] == "\n":
+            return False
+        if ch == "$":
+            return True
+        j += 1
+    return False
+
+
+def _read_balanced(text: str, pos: int, open_ch: str, close_ch: str) -> tuple[str | None, int]:
+    n = len(text)
+    if pos >= n or text[pos] != open_ch:
+        return None, pos
+    depth = 1
+    brace_depth = 0
+    in_dollar_math = False
+    in_paren_math = False
+    protect_nested = open_ch == "[" and close_ch == "]"
+    i = pos + 1
+    while i < n and depth > 0:
+        ch = text[i]
+        if ch == "\\":
+            if protect_nested and i + 1 < n:
+                if text[i + 1] == "(":
+                    in_paren_math = True
+                elif text[i + 1] == ")":
+                    in_paren_math = False
+            i += 2
+            continue
+        if protect_nested:
+            if ch == "{" and not in_dollar_math and not in_paren_math:
+                brace_depth += 1
+                i += 1
+                continue
+            if ch == "}" and not in_dollar_math and not in_paren_math:
+                brace_depth = max(0, brace_depth - 1)
+                i += 1
+                continue
+            if ch == "$" and brace_depth == 0:
+                if not in_dollar_math and _has_closing_inline_dollar(text, i):
+                    in_dollar_math = True
+                elif in_dollar_math:
+                    in_dollar_math = False
+                i += 1
+                continue
+            if brace_depth > 0 or in_dollar_math or in_paren_math:
+                i += 1
+                continue
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return text[pos + 1 : i], i + 1
+        i += 1
+    return None, pos
+
+
+def _split_nested_author_subcommands(chunk: str) -> list[str]:
+    """Separate nested `\\thanks`/`\\affiliation`/`\\affil`/`\\institute`/`\\email` and collapse internal newlines."""
+    sub_re = re.compile(r"\\(?:thanks|affiliation|affil|institute|email)(?![a-zA-Z])\*?")
+    if not sub_re.search(chunk):
+        single = re.sub(r"\s+", " ", chunk).strip()
+        return [single] if single else []
+    outer_parts: list[str] = []
+    nested_chunks: list[str] = []
+    pos = 0
+    n = len(chunk)
+    while pos < n:
+        m = sub_re.search(chunk, pos)
+        if not m:
+            outer_parts.append(chunk[pos:])
+            break
+        outer_parts.append(chunk[pos : m.start()])
+        cur = _skip_ws(chunk, m.end())
+        if cur < n and chunk[cur] == "[":
+            _, cur = _read_balanced(chunk, cur, "[", "]")
+            cur = _skip_ws(chunk, cur)
+        arg, end_cur = _read_balanced(chunk, cur, "{", "}")
+        if arg is not None:
+            norm_arg = re.sub(r"\s+", " ", arg).strip()
+            if norm_arg:
+                nested_chunks.append(norm_arg)
+            outer_parts.append(" ")
+            pos = end_cur
+        else:
+            outer_parts.append(m.group(0))
+            pos = m.end()
+    result: list[str] = []
+    outer_str = re.sub(r"\s+", " ", "".join(outer_parts)).strip()
+    if outer_str:
+        result.append(outer_str)
+    result.extend(nested_chunks)
+    return result
+
+
+def _scan_latex_commands(clean_tex: str) -> dict[str, Any]:
+    """Single-pass brace-aware LaTeX command scanner skipping macro definitions and verbatim blocks."""
+    clean_tex = _strip_latex_ignored_blocks(clean_tex)
+    labels: list[str] = []
+    label_seen: set[str] = set()
+    duplicate_labels: list[str] = []
+    dup_seen: set[str] = set()
+
     refs: list[str] = []
-    for raw in ref_raws:
-        for item in raw.split(","):
-            cleaned = item.strip()
-            if cleaned and cleaned not in refs:
-                refs.append(cleaned)
-    return labels, refs
+    ref_seen: set[str] = set()
+
+    cite_keys: list[str] = []
+    cite_seen: set[str] = set()
+    has_nocite_star = False
+
+    author_chunks: list[str] = []
+    docclass_opts = ""
+    in_thebibliography = False
+
+    n = len(clean_tex)
+    i = 0
+    while i < n:
+        if clean_tex[i] != "\\":
+            i += 1
+            continue
+
+        if i + 1 >= n:
+            break
+        if not clean_tex[i + 1].isalpha():
+            i += 2
+            continue
+
+        cmd_start = i + 1
+        j = cmd_start
+        while j < n and clean_tex[j].isalpha():
+            j += 1
+        cmd = clean_tex[cmd_start:j]
+        cursor = j
+
+        # Skip \newcommand / \renewcommand / \providecommand / \DeclareRobustCommand bodies
+        if cmd in _LATEX_MACRO_DEF_CMDS:
+            if cursor < n and clean_tex[cursor] == "*":
+                cursor += 1
+            cursor = _skip_ws(clean_tex, cursor)
+            if cursor < n and clean_tex[cursor] == "{":
+                _, cursor = _read_balanced(clean_tex, cursor, "{", "}")
+            elif cursor < n and clean_tex[cursor] == "\\":
+                cursor += 1
+                if cursor < n and clean_tex[cursor].isalpha():
+                    while cursor < n and (clean_tex[cursor].isalpha() or clean_tex[cursor] == "@"):
+                        cursor += 1
+                elif cursor < n:
+                    cursor += 1
+            for _ in range(2):
+                cursor = _skip_ws(clean_tex, cursor)
+                if cursor < n and clean_tex[cursor] == "[":
+                    _, cursor = _read_balanced(clean_tex, cursor, "[", "]")
+                else:
+                    break
+            cursor = _skip_ws(clean_tex, cursor)
+            if cursor < n and clean_tex[cursor] == "{":
+                _, cursor = _read_balanced(clean_tex, cursor, "{", "}")
+            i = cursor
+            continue
+
+        # Skip \def / \gdef / \edef / \xdef bodies
+        if cmd in _LATEX_TEX_DEF_CMDS:
+            scan = cursor
+            while scan < n:
+                if clean_tex[scan] == "\\":
+                    scan += 2
+                    continue
+                if clean_tex[scan] == "{":
+                    _, scan = _read_balanced(clean_tex, scan, "{", "}")
+                    break
+                if clean_tex[scan] == "\n":
+                    break
+                scan += 1
+            i = scan
+            continue
+
+        # Track thebibliography and skip verbatim/comment environments
+        if cmd == "begin":
+            p = _skip_ws(clean_tex, cursor)
+            env_name, end_p = _read_balanced(clean_tex, p, "{", "}")
+            if env_name is not None:
+                env_clean = env_name.strip()
+                if env_clean == "thebibliography":
+                    in_thebibliography = True
+                    i = end_p
+                    continue
+                if env_clean in _LATEX_VERBATIM_ENVS:
+                    end_marker = f"\\end{{{env_clean}}}"
+                    found_end = clean_tex.find(end_marker, end_p)
+                    i = found_end + len(end_marker) if found_end != -1 else n
+                    continue
+            i = cursor
+            continue
+
+        if cmd == "end":
+            p = _skip_ws(clean_tex, cursor)
+            env_name, end_p = _read_balanced(clean_tex, p, "{", "}")
+            if env_name is not None and env_name.strip() == "thebibliography":
+                in_thebibliography = False
+                i = end_p
+                continue
+            i = cursor
+            continue
+
+        # \documentclass[opts]{cls}
+        if cmd == "documentclass":
+            p = _skip_ws(clean_tex, cursor)
+            if p < n and clean_tex[p] == "[":
+                opts, end_p = _read_balanced(clean_tex, p, "[", "]")
+                if opts is not None:
+                    docclass_opts = opts.strip()
+                    i = end_p
+                    continue
+            i = cursor
+            continue
+
+        # \label{...}
+        if cmd == "label":
+            p = _skip_ws(clean_tex, cursor)
+            arg, end_p = _read_balanced(clean_tex, p, "{", "}")
+            if arg is not None:
+                lbl = arg.strip()
+                if lbl and "#" not in lbl:
+                    if lbl not in label_seen:
+                        label_seen.add(lbl)
+                        labels.append(lbl)
+                    elif lbl not in dup_seen:
+                        dup_seen.add(lbl)
+                        duplicate_labels.append(lbl)
+                i = end_p
+                continue
+            i = cursor
+            continue
+
+        # \ref, \eqref, \autoref, \cref, \Cref, \nameref, \pageref, \vref, \fref
+        if cmd in _LATEX_REF_CMDS:
+            p = cursor
+            if p < n and clean_tex[p] == "*":
+                p += 1
+            p = _skip_ws(clean_tex, p)
+            arg, end_p = _read_balanced(clean_tex, p, "{", "}")
+            if arg is not None:
+                for raw_item in arg.split(","):
+                    cleaned = raw_item.strip()
+                    if cleaned and "#" not in cleaned and cleaned not in ref_seen:
+                        ref_seen.add(cleaned)
+                        refs.append(cleaned)
+                i = end_p
+                continue
+            i = cursor
+            continue
+
+        # Citation commands outside thebibliography
+        if not in_thebibliography and cmd in _LATEX_CITE_CMDS:
+            p = cursor
+            if p < n and clean_tex[p] == "*":
+                p += 1
+            for _ in range(2):
+                p = _skip_ws(clean_tex, p)
+                if p < n and clean_tex[p] == "[":
+                    _, p = _read_balanced(clean_tex, p, "[", "]")
+                else:
+                    break
+            p = _skip_ws(clean_tex, p)
+            arg, end_p = _read_balanced(clean_tex, p, "{", "}")
+            if arg is not None:
+                for raw_key in arg.split(","):
+                    key = raw_key.strip()
+                    if not key or "#" in key:
+                        continue
+                    if cmd == "nocite" and key == "*":
+                        has_nocite_star = True
+                    elif key != "*" and key not in cite_seen:
+                        cite_seen.add(key)
+                        cite_keys.append(key)
+                i = end_p
+                continue
+            i = cursor
+            continue
+
+        # Author / affiliation / email / thanks blocks
+        if cmd in _LATEX_SINGLE_AUTHOR_CMDS or cmd in _LATEX_DUAL_AUTHOR_CMDS:
+            p = cursor
+            if p < n and clean_tex[p] == "*":
+                p += 1
+            p = _skip_ws(clean_tex, p)
+            if p < n and clean_tex[p] == "[":
+                _, p = _read_balanced(clean_tex, p, "[", "]")
+            p = _skip_ws(clean_tex, p)
+            arg1, end_p = _read_balanced(clean_tex, p, "{", "}")
+            if arg1 is not None:
+                if arg1.strip():
+                    author_chunks.extend(_split_nested_author_subcommands(arg1.strip()))
+                p = end_p
+                if cmd in _LATEX_DUAL_AUTHOR_CMDS:
+                    p = _skip_ws(clean_tex, p)
+                    if p < n and clean_tex[p] == "{":
+                        arg2, end_p2 = _read_balanced(clean_tex, p, "{", "}")
+                        if arg2 is not None:
+                            norm_arg2 = re.sub(r"\s+", " ", arg2).strip()
+                            if norm_arg2:
+                                author_chunks.append(norm_arg2)
+                            p = end_p2
+                i = p
+                continue
+            i = cursor
+            continue
+
+        i = cursor
+
+    return {
+        "labels": labels,
+        "duplicate_labels": duplicate_labels,
+        "refs": refs,
+        "cite_keys": cite_keys,
+        "has_nocite_star": has_nocite_star,
+        "author_raw": "\n".join(author_chunks),
+        "docclass_opts": docclass_opts,
+    }
+
+
+_MODERN_ARXIV_ID_RE = re.compile(r"^\d{4}\.\d{4,5}(?:v\d+)?$")
+_LEGACY_ARXIV_ID_RE = re.compile(r"^[a-z-]+(?:\.[A-Za-z-]+)?/\d{7}(?:v\d+)?$")
+
+
+def _parse_arxiv_id(arxiv_id_or_url: str) -> str:
+    """Validate and normalize a modern (`YYMM.NNNNN[vN]`) or legacy pre-2007 (`archive[.XX]/YYMMNNN[vN]`) arXiv ID."""
+    cleaned = (arxiv_id_or_url or "").strip()
+    url_m = re.match(
+        r"^https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/([^?#\s]+?)(?:[?#].*)?$",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    if url_m:
+        cleaned = url_m.group(1).rstrip("/")
+    else:
+        cleaned = re.sub(r"^arxiv:\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\.pdf$", "", cleaned, flags=re.IGNORECASE).strip()
+
+    if _MODERN_ARXIV_ID_RE.fullmatch(cleaned) or _LEGACY_ARXIV_ID_RE.fullmatch(cleaned):
+        return cleaned
+    raise ValueError(f"올바른 arXiv ID 형식이 아닙니다: {arxiv_id_or_url}")
 
 
 def download_arxiv_pdf(
@@ -466,12 +905,8 @@ def download_arxiv_pdf(
     timeout: float = 25.0,
     http_client: httpx.Client | None = None,
 ) -> tuple[bytes, str, dict[str, Any]]:
-    """Download a PDF and Atom metadata from arXiv by bare ID (e.g., `2305.10601`) or full URL."""
-    cleaned = arxiv_id_or_url.strip()
-    match = re.search(r"(\d{4}\.\d{4,5}(?:v\d+)?)", cleaned)
-    if not match:
-        raise ValueError(f"올바른 arXiv ID 형식이 아닙니다: {arxiv_id_or_url}")
-    paper_id = match.group(1)
+    """Download a PDF and Atom metadata from arXiv by bare ID (modern or pre-2007 legacy) or full URL."""
+    paper_id = _parse_arxiv_id(arxiv_id_or_url)
 
     own_client = http_client is None
     client = http_client or httpx.Client(headers=HARNESS_HEADERS, timeout=timeout, follow_redirects=True)
@@ -523,7 +958,8 @@ def download_arxiv_pdf(
 
     if not data.startswith(b"%PDF-"):
         raise ValueError(f"arXiv({paper_id}) 응답이 유효한 PDF가 아닙니다.")
-    return data, f"{paper_id}.pdf", metadata
+    safe_fname = f"{paper_id.replace('/', '_')}.pdf"
+    return data, safe_fname, metadata
 
 
 def load_manuscript(
@@ -590,10 +1026,12 @@ def load_manuscript(
     if source_type in ("pdf", "arxiv"):
         if raw_bytes is None or not raw_bytes.startswith(b"%PDF-"):
             raise ValueError("유효한 PDF 파일이 아닙니다. (%PDF- 헤더 누락)")
-        size_mb = round(len(raw_bytes) / (1024 * 1024), 2)
-        if size_mb > MAX_PDF_SIZE_MB:
+        max_pdf_bytes = int(MAX_PDF_SIZE_MB * 1024 * 1024)
+        exact_size_mb = len(raw_bytes) / (1024 * 1024)
+        size_mb = round(exact_size_mb, 2)
+        if len(raw_bytes) > max_pdf_bytes:
             raise ValueError(
-                f"PDF 용량({size_mb} MB)이 인라인 한도({MAX_PDF_SIZE_MB} MB)를 초과했습니다."
+                f"PDF 용량({exact_size_mb:.3f} MB)이 인라인 한도({MAX_PDF_SIZE_MB} MB)를 초과했습니다."
             )
         try:
             reader = PdfReader(io.BytesIO(raw_bytes))
@@ -603,6 +1041,11 @@ def load_manuscript(
             if page_count == 0:
                 raise ValueError("PDF에 읽을 수 있는 페이지가 없습니다.")
             page_texts = [page.extract_text() or "" for page in reader.pages]
+            pdf_metadata = {
+                str(k): str(v).strip()
+                for k, v in (reader.metadata or {}).items()
+                if v is not None and str(v).strip()
+            }
         except ValueError:
             raise
         except Exception as exc:
@@ -631,16 +1074,17 @@ def load_manuscript(
             file_size_mb=size_mb,
             sections=sections_text,
             citations=citations,
+            pdf_metadata=pdf_metadata,
         )
 
     # --- LaTeX path ---
     if source_type == "latex":
         raw_tex = text if text is not None else (raw_bytes.decode("utf-8", errors="replace") if raw_bytes else "")
-        clean_tex = _strip_latex_comments(raw_tex)
+        clean_tex = _strip_latex_ignored_blocks(raw_tex)
 
-        # Auto-load sibling .bib referenced in \bibliography{...} or \addbibresource{...}
+        # Auto-load sibling .bib referenced in \bibliography{...} or \addbibresource[...]{...}
         if not bibtex_text and file_path is not None:
-            bib_refs = re.findall(r"\\(?:bibliography|addbibresource)\{([^}]+)\}", clean_tex)
+            bib_refs = re.findall(r"\\(?:bibliography|addbibresource)(?:\[[^\]]*\])?\{([^}]+)\}", clean_tex)
             bib_chunks: list[str] = []
             for group in bib_refs:
                 for bname in group.split(","):
@@ -663,7 +1107,7 @@ def load_manuscript(
             abstract = re.sub(r"\s+", " ", abstract).strip()
 
         plain_text = _latex_to_plain_text(clean_tex)
-        labels, refs = _extract_latex_labels_and_refs(clean_tex)
+        scanned = _scan_latex_commands(clean_tex)
         _, _, _, sections_text, _ = _analyze_sections_and_words(plain_text, abstract)
 
         citations = parse_bibtex_entries(bibtex_text) if bibtex_text else []
@@ -684,8 +1128,13 @@ def load_manuscript(
             file_size_mb=size_mb,
             sections=sections_text,
             citations=citations,
-            latex_labels=labels,
-            latex_refs=refs,
+            latex_labels=scanned["labels"],
+            latex_refs=scanned["refs"],
+            latex_cite_keys=scanned["cite_keys"],
+            latex_has_nocite_star=scanned["has_nocite_star"],
+            latex_duplicate_labels=scanned["duplicate_labels"],
+            latex_author_raw=scanned["author_raw"],
+            latex_docclass_opts=scanned["docclass_opts"],
         )
 
     # --- Markdown / text path ---
@@ -726,6 +1175,8 @@ def inspect_manuscript_harness(
     check_urls: bool = True,
     check_citations: bool = True,
     check_tables: bool = True,
+    check_compliance: bool = True,
+    double_blind: bool = True,
     max_citations: int = 35,
     http_client: httpx.Client | None = None,
 ) -> HarnessReport:
@@ -785,6 +1236,12 @@ def inspect_manuscript_harness(
             format_limited=bundle.source_type in ("pdf", "arxiv"),
         )
 
+    # Deterministic double-blind anonymity & LaTeX/BibTeX cross-reference compliance audit
+    if check_compliance:
+        compliance_audit = audit_manuscript_compliance(bundle, double_blind=double_blind)
+    else:
+        compliance_audit = ComplianceAuditReport(double_blind_checked=False)
+
     warnings: list[str] = []
     if abstract_exceeded:
         warnings.append(
@@ -805,6 +1262,7 @@ def inspect_manuscript_harness(
             warnings.append(f"외부 링크 경고: 본문 링크({u}) 상태가 {st}입니다.")
     warnings.extend(citation_audit.warnings)
     warnings.extend(table_audit.warnings)
+    warnings.extend(compliance_audit.warnings)
 
     return HarnessReport(
         valid_input=True,
@@ -827,5 +1285,6 @@ def inspect_manuscript_harness(
         external_url_status=url_status,
         citation_audit=citation_audit,
         table_audit=table_audit,
+        compliance_audit=compliance_audit,
         warnings=warnings,
     )

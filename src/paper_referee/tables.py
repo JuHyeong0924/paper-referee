@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 import re
 from typing import Sequence
 
+from .compliance import (
+    _latex_body_excluding_refs,
+    _plain_text_excluding_references,
+    _strip_latex_ignored_blocks,
+)
 from .models import (
     ManuscriptBundle,
     TableAuditIssue,
@@ -46,12 +52,14 @@ _METRIC_DOWN_CASE_RE = re.compile(
 )
 
 _ID_HEADER_RE = re.compile(
-    r"^(?:method|model|approach|algorithm|system|baseline|dataset|benchmark|task|setting|"
-    r"config|variant|backbone|architecture|year|seed|layer|epoch|dim|id|name|#)$",
+    r"^(?:methods?|models?|approach(?:es)?|algorithms?|systems?|baselines?|datasets?|benchmarks?|"
+    r"tasks?|settings?|configs?|variants?|backbones?|architectures?|years?|seeds?|layers?|"
+    r"epochs?|dims?|steps?|ids?|runs?|trials?|folds?|heads?|blocks?|samples?|names?|#)$",
     flags=re.IGNORECASE,
 )
 _DISPERSION_HEADER_RE = re.compile(
-    r"(?<![a-z])(?:std\.?|sd|se|ci|iqr|var|variance|err\s*bar|standard\s+error|std\.?\s*err(?:or)?)(?![a-z])",
+    r"(?<![a-z])(?:std\.?\s*err(?:or)?|std\.?\s*dev\.?|standard\s+error|standard\s+deviation|"
+    r"std\.?|sd|se|ci|iqr|var|variance|err\s*bar)(?![a-z])",
     flags=re.IGNORECASE,
 )
 _SUMMARY_ROW_RE = re.compile(
@@ -75,15 +83,15 @@ _RANK_TEST_RE = re.compile(
 )
 _SMALL_N_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
-        r"\b([2-7])\s+(?:random\s+|independent\s+|different\s+)?(?:seeds?|runs?|trials?|folds?|replicates?|repeats?|repetitions?)\b",
+        r"\b([2-7])[\s~]+(?:(?:random|independent|different)[\s~]+)?(?:seeds?|runs?|trials?|folds?|replicates?|repeats?|repetitions?)\b",
         flags=re.IGNORECASE,
     ),
-    re.compile(r"\b([2-7])[\-\s]?(?:fold|seed|run|trial)s?\b", flags=re.IGNORECASE),
+    re.compile(r"\b([2-7])[\-\s~]?(?:fold|seed|run|trial)s?\b", flags=re.IGNORECASE),
     re.compile(r"\b(?:n|N)\s*=\s*([2-7])\b"),
     re.compile(r"([2-7])\s*(?:개|회|번)?\s*(?:의\s*)?(?:랜덤\s*)?(?:시드|실행|시행|폴드|반복)"),
 )
 _WORD_N_RE = re.compile(
-    r"\b(two|three|four|five|six|seven)\s+(?:random\s+|independent\s+|different\s+)?(?:seeds?|runs?|trials?|folds?)\b",
+    r"\b(two|three|four|five|six|seven)[\s~]+(?:(?:random|independent|different)[\s~]+)?(?:seeds?|runs?|trials?|folds?)\b",
     flags=re.IGNORECASE,
 )
 _WORD_TO_INT: dict[str, int] = {
@@ -95,10 +103,10 @@ _WORD_TO_INT: dict[str, int] = {
     "seven": 7,
 }
 _LARGE_PAIRED_UNIT_RE = re.compile(
-    r"(?:\b(?:[89]|[1-9]\d+)\s+(?:random\s+|independent\s+|different\s+|paired\s+)?"
+    r"(?:\b(?:[89]|[1-9]\d+)[\s~]+(?:(?:random|independent|different|paired)[\s~]+)?"
     r"(?:datasets?|benchmarks?|tasks?|subjects?|patients?|samples?|pairs?|instances?|cities?|"
     r"seeds?|runs?|trials?|folds?|replicates?|repeats?|repetitions?)\b|"
-    r"\b(?:[89]|[1-9]\d+)[\-\s]?(?:fold|seed|run|trial)s?\b|"
+    r"\b(?:[89]|[1-9]\d+)[\-\s~]?(?:fold|seed|run|trial)s?\b|"
     r"\b(?:n|N)\s*=\s*(?:[89]|[1-9]\d+)\b)",
     flags=re.IGNORECASE,
 )
@@ -109,7 +117,7 @@ _OTHER_STAT_TEST_RE = re.compile(
 )
 _ONE_SIDED_RE = re.compile(r"(?:\bone[\-\s]?(?:sided|tailed)\b|단측)", flags=re.IGNORECASE)
 _PVAL_CLAIM_RE = re.compile(
-    r"\bp\s*(?:<=|≤|\\leq?|\\le|<|=)\s*(0?\.\d+(?:e-?\d+)?|\d+(?:\.\d+)?e-\d+)",
+    r"\$?\bp\$?(?:[\-\s~]?value)?[\s~$]*(<=|≤|\\leqslant\b|\\leq\b|\\le\b|<|\\lt\b|=)[\s~$]*(0?\.\d+(?:e-?\d+)?|\d+(?:\.\d+)?e-\d+)",
     flags=re.IGNORECASE,
 )
 _VERBAL_SIG_RE = re.compile(
@@ -117,12 +125,20 @@ _VERBAL_SIG_RE = re.compile(
     flags=re.IGNORECASE,
 )
 _NEGATED_SIG_RE = re.compile(
-    r"(?:\b(?:not|no|never|non[\-\s]?|in)\s*(?:statistically\s+)?significant|유의하지\s*않|유의미하지\s*않)",
+    r"(?:\b(?:not|no|never|non[\-\s]?|in)\s*(?:statistically\s+)?significant|"
+    r"\b(?:cannot|can\s+not|can't|could\s+not|couldn't|does\s+not|doesn't|did\s+not|didn't|"
+    r"do\s+not|don't|fails?\s+to|failed\s+to|unable\s+to|impossible\s+to|never)\s+"
+    r"(?:achieve|reach|yield|obtain|attain|give|produce|show|confirm|establish|be\s+(?:statistically\s+)?significant)|"
+    r"유의하지\s*않|유의미하지\s*않|달성할\s*수\s*없)",
+    flags=re.IGNORECASE,
+)
+_RANK_CLAUSE_SPLIT_RE = re.compile(
+    r"(?:;\s*(?:whereas|while|however|but)?\s*|,\s*(?:whereas|while|but|however|although|though)\b|\b(?:whereas|while)\b)",
     flags=re.IGNORECASE,
 )
 
 _BOLD_CELL_RE = re.compile(
-    r"(?:\\(?:textbf|mathbf|bm|boldsymbol)\s*\{|\\bfseries\b|\{\s*\\bf(?:\b|\\)|"
+    r"(?:\\(?:textbf|mathbf|bm|boldsymbol)\s*\{|\\bfseries\b|\\bf(?![a-zA-Z])|"
     r"\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|___[^_]+___|__[^_]+__|<(?:b|strong)\b)",
     flags=re.IGNORECASE,
 )
@@ -149,13 +165,13 @@ _UNIT_SPEC: dict[str, tuple[str, float]] = {
     "hr": ("time", 3600.0),
     "hrs": ("time", 3600.0),
     "kb": ("bytes", 1e3),
-    "kib": ("bytes", 1e3),
+    "kib": ("bytes", 1024.0),
     "mb": ("bytes", 1e6),
-    "mib": ("bytes", 1e6),
+    "mib": ("bytes", 1024.0 ** 2),
     "gb": ("bytes", 1e9),
-    "gib": ("bytes", 1e9),
+    "gib": ("bytes", 1024.0 ** 3),
     "tb": ("bytes", 1e12),
-    "tib": ("bytes", 1e12),
+    "tib": ("bytes", 1024.0 ** 4),
     "mm": ("length", 1e-3),
     "cm": ("length", 1e-2),
     "km": ("length", 1e3),
@@ -167,6 +183,58 @@ _UNIT_SPEC: dict[str, tuple[str, float]] = {
     "×": ("ratio", 1.0),
 }
 _UNIT_PAT = r"(?:kib|mib|gib|tib|secs|mins|hrs|sec|min|ms|ns|us|µs|μs|hr|kb|mb|gb|tb|mm|cm|km|k|m|g|b|t|s|h|x|×)"
+_SCI_NUM_PAT = r"[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?:[eE][+-]?\d+)?"
+_POS_SCI_NUM_PAT = r"\d+(?:,\d{3})*(?:\.\d+)?(?:[eE][+-]?\d+)?"
+_HAS_HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
+_SIUNITX_UNIT_SUBS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\\milli\s*\\second(?![A-Za-z])"), "ms"),
+    (re.compile(r"\\micro\s*\\second(?![A-Za-z])"), "us"),
+    (re.compile(r"\\nano\s*\\second(?![A-Za-z])"), "ns"),
+    (re.compile(r"\\second(?![A-Za-z])"), "s"),
+    (re.compile(r"\\minute(?![A-Za-z])"), "min"),
+    (re.compile(r"\\hour(?![A-Za-z])"), "hr"),
+    (re.compile(r"\\kilo\s*\\met(?:er|re)(?![A-Za-z])"), "km"),
+    (re.compile(r"\\centi\s*\\met(?:er|re)(?![A-Za-z])"), "cm"),
+    (re.compile(r"\\milli\s*\\met(?:er|re)(?![A-Za-z])"), "mm"),
+    (re.compile(r"\\met(?:er|re)(?![A-Za-z])"), "m"),
+    (re.compile(r"\\kibi\s*\\byte(?![A-Za-z])"), "kib"),
+    (re.compile(r"\\mebi\s*\\byte(?![A-Za-z])"), "mib"),
+    (re.compile(r"\\gibi\s*\\byte(?![A-Za-z])"), "gib"),
+    (re.compile(r"\\tebi\s*\\byte(?![A-Za-z])"), "tib"),
+    (re.compile(r"\\kilo\s*\\byte(?![A-Za-z])"), "kb"),
+    (re.compile(r"\\mega\s*\\byte(?![A-Za-z])"), "mb"),
+    (re.compile(r"\\giga\s*\\byte(?![A-Za-z])"), "gb"),
+    (re.compile(r"\\tera\s*\\byte(?![A-Za-z])"), "tb"),
+    (re.compile(r"\\percent(?![A-Za-z])"), "%"),
+    (re.compile(r"\\ns(?![A-Za-z])"), "ns"),
+    (re.compile(r"\\us(?![A-Za-z])"), "us"),
+    (re.compile(r"\\ms(?![A-Za-z])"), "ms"),
+    (re.compile(r"\\s(?![A-Za-z])"), "s"),
+    (re.compile(r"\\min(?![A-Za-z])"), "min"),
+    (re.compile(r"\\km(?![A-Za-z])"), "km"),
+    (re.compile(r"\\cm(?![A-Za-z])"), "cm"),
+    (re.compile(r"\\mm(?![A-Za-z])"), "mm"),
+    (re.compile(r"\\m(?![A-Za-z])"), "m"),
+    (re.compile(r"\\KiB(?![A-Za-z])"), "kib"),
+    (re.compile(r"\\MiB(?![A-Za-z])"), "mib"),
+    (re.compile(r"\\GiB(?![A-Za-z])"), "gib"),
+    (re.compile(r"\\TiB(?![A-Za-z])"), "tib"),
+    (re.compile(r"\\kB(?![A-Za-z])"), "kb"),
+    (re.compile(r"\\MB(?![A-Za-z])"), "mb"),
+    (re.compile(r"\\GB(?![A-Za-z])"), "gb"),
+    (re.compile(r"\\TB(?![A-Za-z])"), "tb"),
+)
+_SCI_NOTATION_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(?:\\times|\\cdot|×)\s*10\s*\^\s*(?:\{\s*([+-−–]?\d+)\s*\}|([+-−–]?\d+))"
+)
+_NESTED_ENV_BEGIN_RE = re.compile(
+    r"\\begin\{\s*(?:tabular\*?|tabularx|array|aligned|gathered|cases|[pbBvV]?matrix|smallmatrix)\s*\}"
+)
+_NESTED_ENV_END_RE = re.compile(
+    r"\\end\{\s*(?:tabular\*?|tabularx|array|aligned|gathered|cases|[pbBvV]?matrix|smallmatrix)\s*\}"
+)
+_NESTED_TABULAR_OPEN_RE = re.compile(r"\\begin\{\s*(tabular\*?|tabularx|array)\s*\}")
+_NESTED_TABULAR_CLOSE_RE = re.compile(r"\\end\{\s*(?:tabular\*?|tabularx|array)\s*\}")
 
 _TEXT_PCT_RE = re.compile(r"(?<![A-Za-z0-9.])(\d+\.\d+)\s*(?:\\?%)")
 _TEXT_PCT_AFTER_EXCLUDE_RE = re.compile(
@@ -235,26 +303,80 @@ class _ParsedTable:
 # Low-Level Brace & Markup Helpers
 # ---------------------------------------------------------------------------
 
-def _strip_latex_comments(tex: str) -> str:
-    """Remove unescaped LaTeX `%` comments line by line."""
-    cleaned_lines: list[str] = []
-    for line in tex.splitlines():
-        out_chars: list[str] = []
-        i = 0
-        while i < len(line):
-            ch = line[i]
-            if ch == "%":
-                bs = 0
-                j = i - 1
-                while j >= 0 and line[j] == "\\":
-                    bs += 1
-                    j -= 1
-                if bs % 2 == 0:
-                    break
-            out_chars.append(ch)
-            i += 1
-        cleaned_lines.append("".join(out_chars))
-    return "\n".join(cleaned_lines)
+def _en_safe_label(value: str, fallback: str) -> str:
+    """Return `value` if non-empty and Hangul-free, otherwise `fallback`."""
+    cleaned = (value or "").strip()
+    if not cleaned or _HAS_HANGUL_RE.search(cleaned):
+        return fallback
+    return cleaned
+
+
+def _parse_decimal_precision(num_str: str) -> int:
+    """Return effective decimal places `d` so half-ULP is `0.5 * 10**(-d)` (exact for sci-notation)."""
+    low = num_str.lower()
+    if "e" in low:
+        mant, exp_str = low.split("e", 1)
+        mant_dec = len(mant.split(".")[1]) if "." in mant else 0
+        try:
+            exp_val = int(exp_str)
+        except ValueError:
+            exp_val = 0
+        return max(-200, min(200, mant_dec - exp_val))
+    if "." in low:
+        return len(low.split(".")[1])
+    return 0
+
+
+def _strip_nested_tabular_wrappers(text: str) -> str:
+    """Remove nested `\\begin{tabular...}[pos]{width}{colspec}` and `\\end{tabular...}` tags from a cell."""
+    if "\\begin{" not in text:
+        return text
+    out: list[str] = []
+    pos = 0
+    n = len(text)
+    while pos < n:
+        m = _NESTED_TABULAR_OPEN_RE.search(text, pos)
+        if not m:
+            out.append(text[pos:])
+            break
+        out.append(text[pos : m.start()])
+        env_name = m.group(1)
+        cur = m.end()
+        _, cur = _read_optional_bracket(text, cur)
+        if env_name in ("tabular*", "tabularx"):
+            g_w = _read_brace_group(text, cur)
+            if g_w:
+                _, cur = g_w
+            _, cur = _read_optional_bracket(text, cur)
+        g_spec = _read_brace_group(text, cur)
+        if g_spec:
+            _, cur = g_spec
+        out.append(" ")
+        pos = cur
+    res = "".join(out)
+    return _NESTED_TABULAR_CLOSE_RE.sub(" ", res)
+
+
+def _strip_latex_command_calls(text: str, commands: tuple[str, ...]) -> str:
+    """Strip balanced `\\cmd*?[opt]{arg}` calls (e.g., `\\caption` and `\\label` inside `longtable`)."""
+    pat = re.compile(rf"\\(?:{'|'.join(commands)})(?![a-zA-Z])\*?")
+    out: list[str] = []
+    pos = 0
+    n = len(text)
+    while pos < n:
+        m = pat.search(text, pos)
+        if not m:
+            out.append(text[pos:])
+            break
+        out.append(text[pos : m.start()])
+        cur = m.end()
+        _, cur = _read_optional_bracket(text, cur)
+        grp = _read_brace_group(text, cur)
+        if grp is not None:
+            _, cur = grp
+        out.append(" ")
+        pos = cur
+    return "".join(out)
 
 
 def _is_escaped(text: str, idx: int) -> bool:
@@ -377,31 +499,47 @@ def _extract_latex_multicolumn(cell: str) -> tuple[int, str] | None:
 
 
 def _strip_cell_markup(raw: str) -> str:
-    """Clean LaTeX/Markdown/HTML formatting macros from a cell while preserving numbers and ±/%."""
-    s = raw.strip()
+    """Clean LaTeX/Markdown/HTML formatting macros from a cell while preserving numbers, units, and ±/%."""
+    s = _strip_nested_tabular_wrappers(raw.strip())
     # Normalize subscripted dispersion like 85.4_{\pm 0.2} or 85.4$_{\pm 0.2}$
     s = re.sub(r"\$?\s*_\{\s*(?:\\pm|±|\+-)\s*([^{}]+)\}\s*\$?", r" ± \1", s)
     s = re.sub(r"\\pm\b", " ± ", s)
     s = s.replace(r"\%", "%")
 
+    # Preserve R^{2} metric header before stripping superscript annotation groups
+    s = re.sub(r"(?<![A-Za-z])([Rr])\s*\^\s*\{\s*2\s*\}", r"\1²", s)
+
     # Strip color/phantom/spacing commands
     s = re.sub(r"\\(?:cellcolor|rowcolor|color|arrayrulecolor)(?:\[[^\]]*\])?\{[^{}]*\}", " ", s)
     s = re.sub(r"\\(?:phantom|hphantom|vphantom|hspace|vspace)\*?\{[^{}]*\}", " ", s)
 
-    # Unwrap nested 3-arg, 2-arg, and 1-arg LaTeX formatting macros inside-out in one shared convergence loop
+    # Convert sci-notation, strip annotation superscripts, and unwrap nested LaTeX macros inside-out
     for _ in range(10):
         prev = s
+        # Convert LaTeX/Unicode scientific notation BEFORE stripping \times or braces
+        s = _SCI_NOTATION_RE.sub(
+            lambda m: f"{m.group(1)}e{(m.group(2) or m.group(3)).replace('−', '-').replace('–', '-')}",
+            s,
+        )
+        # Strip superscript annotation groups BEFORE stripping bare \dagger/\ast (protecting 10^{exp} until converted)
+        s = re.sub(r"\\textsuperscript\*?\{[^{}]*\}", "", s)
+        s = re.sub(r"(?<!10)\^\s*\{[^{}]*\}", "", s)
+        s = re.sub(r"\^\s*\{\s*(?![+-−–]?\d+\s*\})[^{}]*\}", "", s)
         s = re.sub(r"\\resizebox\{[^{}]*\}\{[^{}]*\}\{([^{}]*)\}", r"\1", s)
         s = re.sub(r"\\(?:textcolor|colorbox)(?:\[[^\]]*\])?\{[^{}]*\}\{([^{}]*)\}", r"\1", s)
         s = re.sub(r"\\scalebox\{[^{}]*\}(?:\[[^\]]*\])?\{([^{}]*)\}", r"\1", s)
-        s = re.sub(r"\\SI\{([^{}]*)\}\{([^{}]*)\}", r"\1 \2", s)
+        s = re.sub(r"\\(?:SI|qty)(?:\[[^\]]*\])?\{([^{}]*)\}\{([^{}]*)\}", r"\1 \2", s)
         s = re.sub(
-            r"\\(?:textbf|mathbf|bm|boldsymbol|underline|ul|uline|textit|emph|text|mathrm|mathit|mathsf|texttt|num|makecell|shortstack|mbox|hbox)(?:\[[^\]]*\])?\{([^{}]*)\}",
+            r"\\(?:textbf|mathbf|bm|boldsymbol|underline|ul|uline|textit|emph|text|mathrm|mathit|mathsf|texttt|num|si|unit|makecell|shortstack|mbox|hbox)(?:\[[^\]]*\])?\{([^{}]*)\}",
             r"\1",
             s,
         )
         if s == prev:
             break
+
+    # Strip remaining superscript annotation groups and unbraced superscripts BEFORE bare \dagger/\ast
+    s = re.sub(r"\^\s*\{[^{}]*\}", "", s)
+    s = re.sub(r"\^\s*(?:\\(?:dagger|ddagger|dag|ddag|ast|star)\b|[*†‡§#]+)", "", s)
 
     # Strip HTML tags and Markdown bold/italic wrappers (including ***...***, *...*, _..._)
     s = re.sub(r"</?(?:b|strong|u|ins|em|i|sup|sub|span)(?:\s+[^>]*)?>", "", s, flags=re.IGNORECASE)
@@ -416,13 +554,15 @@ def _strip_cell_markup(raw: str) -> str:
         if s == prev:
             break
 
+    # Translate siunitx unit macros BEFORE stripping unknown LaTeX commands
+    for pat_u, repl_u in _SIUNITX_UNIT_SUBS:
+        s = pat_u.sub(repl_u, s)
+
     # Remove remaining LaTeX switches/commands (preserving arrows if needed by header callers)
     s = re.sub(r"\\uparrow\b|\\Uparrow\b", "↑", s)
     s = re.sub(r"\\downarrow\b|\\Downarrow\b", "↓", s)
-    s = re.sub(r"\\(?:bf|bfseries|it|itshape|rm|sc|sf|tt|centering|hfill|scriptsize|footnotesize|small|tiny|normalsize|large)\b", " ", s)
-    s = re.sub(r"\\(?:ast|dagger|ddagger|star)\b", "", s)
-    s = re.sub(r"\^\{\s*(?:\*|†|‡|[a-zA-Z])\s*\}", "", s)
-    s = re.sub(r"\^(?:\*|†|‡)", "", s)
+    s = re.sub(r"\\(?:bf(?![a-zA-Z])|bfseries\b|it\b|itshape\b|rm\b|sc\b|sf\b|tt\b|centering\b|hfill\b|scriptsize\b|footnotesize\b|small\b|tiny\b|normalsize\b|large\b)", " ", s)
+    s = re.sub(r"\\(?:ast|dagger|ddagger|dag|ddag|star)\b", "", s)
     s = re.sub(r"\\[,;! ]|~", " ", s)
     s = s.replace("\\\\", " ")
     s = re.sub(r"\\[a-zA-Z]+\*?", " ", s)
@@ -461,20 +601,25 @@ def _parse_cell(raw: str) -> _ParsedCell:
 
     # Normalize Unicode minus signs to ASCII '-'
     num_text = cleaned.replace("−", "-").replace("–", "-")
-    # Strip trailing significance markers (*, **, †, ‡)
-    num_text = re.sub(r"[\*†‡]+\s*$", "", num_text).strip()
+    # Strip trailing significance markers (*, **, †, ‡, §, #)
+    num_text = re.sub(r"[\*†‡§#]+\s*$", "", num_text).strip()
 
     # Pattern 1: mean ± std  (e.g., "85.4 ± 0.2", "450 ± 12 ms", "85.4% ± 0.2%")
     m_pm = re.fullmatch(
-        rf"([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?)\s*(%?)\s*(?:({_UNIT_PAT})\s*)?(?:±|\+-|\+/-)\s*"
-        rf"(\d+(?:,\d{{3}})*(?:\.\d+)?)\s*(%?)(?:\s*({_UNIT_PAT}))?",
+        rf"({_SCI_NUM_PAT})\s*(%?)\s*(?:({_UNIT_PAT})\s*)?(?:±|\+-|\+/-)\s*"
+        rf"({_POS_SCI_NUM_PAT})\s*(%?)(?:\s*({_UNIT_PAT}))?",
         num_text,
         flags=re.IGNORECASE,
     )
     if m_pm:
         mean_str = m_pm.group(1).replace(",", "")
-        raw_val = float(mean_str)
-        decimals = len(mean_str.split(".")[1]) if "." in mean_str else 0
+        try:
+            raw_val = float(mean_str)
+        except ValueError:
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        if not math.isfinite(raw_val):
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        decimals = _parse_decimal_precision(mean_str)
         has_pct = bool(m_pm.group(2) or m_pm.group(5))
         unit_tok = m_pm.group(3) or m_pm.group(6) or ""
         unit_family, unit_scale, unit_label = _resolve_unit(unit_tok)
@@ -494,24 +639,64 @@ def _parse_cell(raw: str) -> _ParsedCell:
             has_percent=has_pct,
         )
 
+    # Pattern 1b: parenthesized ± dispersion  (e.g., "85.4 (± 0.2)", "85.4 (±0.2%)", "450 (± 12) ms")
+    m_paren_pm = re.fullmatch(
+        rf"({_SCI_NUM_PAT})\s*(%?)\s*(?:({_UNIT_PAT})\s*)?"
+        rf"\(\s*(?:±|\+-|\+/-)\s*({_POS_SCI_NUM_PAT})\s*(%?)(?:\s*({_UNIT_PAT}))?\s*\)(?:\s*({_UNIT_PAT}))?",
+        num_text,
+        flags=re.IGNORECASE,
+    )
+    if m_paren_pm:
+        mean_str = m_paren_pm.group(1).replace(",", "")
+        try:
+            raw_val = float(mean_str)
+        except ValueError:
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        if not math.isfinite(raw_val):
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        decimals = _parse_decimal_precision(mean_str)
+        has_pct = bool(m_paren_pm.group(2) or m_paren_pm.group(5))
+        unit_tok = m_paren_pm.group(3) or m_paren_pm.group(6) or m_paren_pm.group(7) or ""
+        unit_family, unit_scale, unit_label = _resolve_unit(unit_tok)
+        disp_str = f"{raw_val:g} {unit_label}".strip() if unit_label else f"{raw_val:g}"
+        return _ParsedCell(
+            raw=raw,
+            text=cleaned,
+            is_bold=is_bold,
+            is_underlined=is_underlined,
+            val=raw_val * unit_scale,
+            raw_val=raw_val,
+            decimals=decimals,
+            unit_family=unit_family,
+            unit_scale=unit_scale,
+            display_val=disp_str,
+            has_pm_disp=True,
+            has_percent=has_pct,
+        )
+
     # Pattern 2: mean (disp) or mean (+delta)
     m_paren = re.fullmatch(
-        rf"([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?)\s*(%?)\s*(?:({_UNIT_PAT})\s*)?"
-        rf"\(\s*([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?)\s*%?\s*(?:{_UNIT_PAT})?\s*\)(?:\s*({_UNIT_PAT}))?",
+        rf"({_SCI_NUM_PAT})\s*(%?)\s*(?:({_UNIT_PAT})\s*)?"
+        rf"\(\s*({_SCI_NUM_PAT})\s*%?\s*(?:{_UNIT_PAT})?\s*\)(?:\s*({_UNIT_PAT}))?",
         num_text,
         flags=re.IGNORECASE,
     )
     if m_paren:
         mean_str = m_paren.group(1).replace(",", "")
         inner_str = m_paren.group(4).replace(",", "")
-        raw_val = float(mean_str)
-        decimals = len(mean_str.split(".")[1]) if "." in mean_str else 0
+        try:
+            raw_val = float(mean_str)
+            inner_val = abs(float(inner_str))
+        except ValueError:
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        if not math.isfinite(raw_val):
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        decimals = _parse_decimal_precision(mean_str)
         has_pct = bool(m_paren.group(2))
         unit_tok = m_paren.group(3) or m_paren.group(5) or ""
         unit_family, unit_scale, unit_label = _resolve_unit(unit_tok)
         disp_str = f"{raw_val:g} {unit_label}".strip() if unit_label else f"{raw_val:g}"
         is_unsigned = not inner_str.startswith(("+", "-"))
-        inner_val = abs(float(inner_str))
         looks_like_disp = is_unsigned and ("." in inner_str or (abs(raw_val) > 0 and inner_val < abs(raw_val)))
         return _ParsedCell(
             raw=raw,
@@ -530,7 +715,7 @@ def _parse_cell(raw: str) -> _ParsedCell:
 
     # Pattern 3: plain single numeric value (with optional %, scientific notation, or unit)
     m_num = re.fullmatch(
-        rf"([+-]?\d+(?:,\d{{3}})*(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*(%?)(?:\s*({_UNIT_PAT}))?",
+        rf"({_SCI_NUM_PAT})\s*(%?)(?:\s*({_UNIT_PAT}))?",
         num_text,
         flags=re.IGNORECASE,
     )
@@ -542,6 +727,8 @@ def _parse_cell(raw: str) -> _ParsedCell:
             raw_val = float(mean_str)
         except ValueError:
             return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
+        if not math.isfinite(raw_val):
+            return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
         # Ignore standalone calendar years 1990..2035 (only when unitless)
         if (
             "." not in mean_str
@@ -551,12 +738,7 @@ def _parse_cell(raw: str) -> _ParsedCell:
             and 1990 <= raw_val <= 2035
         ):
             return _ParsedCell(raw=raw, text=cleaned, is_bold=is_bold, is_underlined=is_underlined)
-        if "e" in mean_str.lower():
-            decimals = 4
-        elif "." in mean_str:
-            decimals = len(mean_str.split(".")[1])
-        else:
-            decimals = 0
+        decimals = _parse_decimal_precision(mean_str)
         unit_family, unit_scale, unit_label = _resolve_unit(unit_tok)
         disp_str = f"{raw_val:g} {unit_label}".strip() if unit_label else f"{raw_val:g}"
         return _ParsedCell(
@@ -582,6 +764,27 @@ def _infer_metric_direction(header: str, table_caption: str = "") -> int:
     if not h_clean or _ID_HEADER_RE.match(h_clean.strip()):
         return 0
 
+    # 0. Dispersion-only columns (e.g., "Std", "Accuracy Std", "F1 SE", "Loss SD", "Accuracy (↑) Std")
+    #    return 0 unless an explicit ↑/↓ arrow is attached directly to the dispersion column itself.
+    if (
+        _DISPERSION_HEADER_RE.search(h_clean)
+        and not re.search(r"±|\+-|\\pm", header)
+        and not re.search(r"±|\+-", h_clean)
+    ):
+        disp_matches = list(_DISPERSION_HEADER_RE.finditer(h_clean))
+        after_disp = h_clean[disp_matches[-1].end() :]
+        before_disp = h_clean[: disp_matches[0].start()]
+        before_stripped = _EXPLICIT_UP_RE.sub("", _EXPLICIT_DOWN_RE.sub("", before_disp))
+        before_has_parent = bool(re.search(r"[A-Za-z0-9]", before_stripped))
+        disp_scope = after_disp if before_has_parent else h_clean
+        d_up = bool(_EXPLICIT_UP_RE.search(disp_scope))
+        d_down = bool(_EXPLICIT_DOWN_RE.search(disp_scope))
+        if d_up and not d_down:
+            return 1
+        if d_down and not d_up:
+            return -1
+        return 0
+
     # 1. Explicit arrow / sign / direction marker in column header
     h_up = bool(_EXPLICIT_UP_RE.search(header) or _EXPLICIT_UP_RE.search(h_clean))
     h_down = bool(_EXPLICIT_DOWN_RE.search(header) or _EXPLICIT_DOWN_RE.search(h_clean))
@@ -590,14 +793,6 @@ def _infer_metric_direction(header: str, table_caption: str = "") -> int:
     if h_down and not h_up:
         return -1
     if h_up and h_down:
-        return 0
-
-    # 1.5. Dispersion-only columns (Std, SE, CI, IQR, Variance) never inherit direction from caption
-    if (
-        _DISPERSION_HEADER_RE.search(h_clean)
-        and not re.search(r"±|\+-", h_clean)
-        and not _METRIC_UP_RE.search(h_clean)
-    ):
         return 0
 
     # 2. Word-boundary canonical metric vocabulary in column header (PER/CER/WER strictly uppercase)
@@ -628,22 +823,35 @@ def _infer_metric_direction(header: str, table_caption: str = "") -> int:
 # ---------------------------------------------------------------------------
 
 def _split_latex_rows(tabular_body: str) -> list[str]:
-    """Split a LaTeX tabular body on unnested `\\\\` row terminators (handling `\\\\[4pt]`)."""
+    """Split a LaTeX tabular body on unnested `\\\\` row terminators (handling `\\\\[4pt]` and nested tabulars)."""
     rows: list[str] = []
     buf: list[str] = []
     depth = 0
+    env_depth = 0
     i = 0
     n = len(tabular_body)
     while i < n:
         ch = tabular_body[i]
         if ch == "\\" and i + 1 < n:
+            m_beg = _NESTED_ENV_BEGIN_RE.match(tabular_body, i)
+            if m_beg:
+                env_depth += 1
+                buf.append(m_beg.group(0))
+                i = m_beg.end()
+                continue
+            m_end = _NESTED_ENV_END_RE.match(tabular_body, i)
+            if m_end:
+                env_depth = max(0, env_depth - 1)
+                buf.append(m_end.group(0))
+                i = m_end.end()
+                continue
             nxt = tabular_body[i + 1]
             if nxt in ("{", "}", "&", "%", "$", "#", "_"):
                 buf.append(ch)
                 buf.append(nxt)
                 i += 2
                 continue
-            if nxt == "\\" and depth == 0:
+            if nxt == "\\" and depth == 0 and env_depth == 0:
                 rows.append("".join(buf))
                 buf = []
                 i += 2
@@ -664,24 +872,38 @@ def _split_latex_rows(tabular_body: str) -> list[str]:
 
 
 def _split_latex_cells(row_text: str) -> list[str]:
-    """Split a single LaTeX row on unescaped `&` at brace depth 0."""
+    """Split a single LaTeX row on unescaped `&` at brace depth 0 and nested-env depth 0."""
     cells: list[str] = []
     buf: list[str] = []
     depth = 0
+    env_depth = 0
     i = 0
     n = len(row_text)
     while i < n:
         ch = row_text[i]
-        if ch == "\\" and i + 1 < n and row_text[i + 1] in ("{", "}", "&", "%"):
-            buf.append(ch)
-            buf.append(row_text[i + 1])
-            i += 2
-            continue
+        if ch == "\\" and i + 1 < n:
+            m_beg = _NESTED_ENV_BEGIN_RE.match(row_text, i)
+            if m_beg:
+                env_depth += 1
+                buf.append(m_beg.group(0))
+                i = m_beg.end()
+                continue
+            m_end = _NESTED_ENV_END_RE.match(row_text, i)
+            if m_end:
+                env_depth = max(0, env_depth - 1)
+                buf.append(m_end.group(0))
+                i = m_end.end()
+                continue
+            if row_text[i + 1] in ("{", "}", "&", "%"):
+                buf.append(ch)
+                buf.append(row_text[i + 1])
+                i += 2
+                continue
         if ch == "{":
             depth += 1
         elif ch == "}":
             depth = max(0, depth - 1)
-        elif ch == "&" and depth == 0:
+        elif ch == "&" and depth == 0 and env_depth == 0:
             cells.append("".join(buf))
             buf = []
             i += 1
@@ -716,6 +938,52 @@ def _strip_tabular_header_args(env_name: str, rest: str) -> str:
     return rest[pos:]
 
 
+def _row_has_numeric_cell(raw_cells: list[str]) -> bool:
+    for c in raw_cells:
+        c_u = _unwrap_latex_multirow(c)
+        mc = _extract_latex_multicolumn(c_u)
+        content = _unwrap_latex_multirow(mc[1]) if mc is not None else c_u
+        if _parse_cell(content).is_numeric:
+            return True
+    return False
+
+
+def _row_looks_like_subheader(raw_cells: list[str]) -> bool:
+    """Return True if a non-numeric row has real header labels (not `-`/`OOM`/`N/A` placeholders)."""
+    if len(raw_cells) < 2 or _row_has_numeric_cell(raw_cells):
+        return False
+    for c in raw_cells[1:]:
+        c_u = _unwrap_latex_multirow(c)
+        mc = _extract_latex_multicolumn(c_u)
+        content = _unwrap_latex_multirow(mc[1]) if mc is not None else c_u
+        txt = _strip_cell_markup(content).strip().lower()
+        if txt and txt not in _NON_NUMERIC_TOKENS:
+            return True
+    return False
+
+
+def _normalize_longtable_body(body: str) -> str:
+    """Remove `longtable` repeated continuation headers/footers and inline `\\caption`/`\\label`."""
+    cleaned = _strip_latex_command_calls(body, ("caption", "label"))
+    m_fh = re.search(r"\\endfirsthead\b", cleaned)
+    m_h = re.search(r"\\endhead\b", cleaned)
+    m_f = re.search(r"\\endfoot\b", cleaned)
+    m_lf = re.search(r"\\endlastfoot\b", cleaned)
+    markers = [m for m in (m_fh, m_h, m_f, m_lf) if m is not None]
+    if not markers:
+        return cleaned
+    header_part = ""
+    if m_fh is not None:
+        header_part = cleaned[: m_fh.start()]
+    elif m_h is not None:
+        header_part = cleaned[: m_h.start()]
+    last_end = max(m.end() for m in markers)
+    data_part = cleaned[last_end:]
+    if header_part.strip():
+        return header_part + "\n\\midrule\n" + data_part
+    return data_part
+
+
 def _parse_latex_tabular_block(
     env_name: str,
     inner_raw: str,
@@ -726,6 +994,8 @@ def _parse_latex_tabular_block(
     label: str,
 ) -> _ParsedTable | None:
     body = _strip_tabular_header_args(env_name, inner_raw)
+    if env_name == "longtable":
+        body = _normalize_longtable_body(body)
     raw_rows = _split_latex_rows(body)
     if not raw_rows:
         return None
@@ -754,7 +1024,8 @@ def _parse_latex_tabular_block(
     if not row_records:
         return None
 
-    # Identify header boundary: first full-width rule occurring after row 0
+    # Identify header boundary: first full-width rule occurring after row 0,
+    # continuing past interior \hline rows when followed by non-numeric sub-header rows.
     header_end_idx = 0
     for idx in range(1, len(row_records)):
         if row_records[idx][0]:
@@ -763,6 +1034,14 @@ def _parse_latex_tabular_block(
     if header_end_idx == 0:
         # Fallback if no \midrule/\hline separates header: row 0 is header
         header_end_idx = 1
+
+    while header_end_idx < min(len(row_records) - 1, 4):
+        _, cur_cells, cur_is_banner = row_records[header_end_idx]
+        if cur_is_banner or not _row_looks_like_subheader(cur_cells):
+            break
+        if not any(_row_has_numeric_cell(r[1]) for r in row_records[header_end_idx + 1 :]):
+            break
+        header_end_idx += 1
 
     header_rows_raw = [r[1] for r in row_records[:header_end_idx]]
     data_records = row_records[header_end_idx:]
@@ -857,9 +1136,9 @@ def _parse_latex_tabular_block(
 
 
 def _find_tabular_blocks(tex: str) -> list[tuple[str, int, int, str]]:
-    """Find balanced `\\begin{tabular|tabular*|tabularx}...\\end{...}` blocks."""
+    """Find balanced `\\begin{tabular|tabular*|tabularx|longtable}...\\end{...}` blocks."""
     results: list[tuple[str, int, int, str]] = []
-    pattern = re.compile(r"\\(begin|end)\{(tabular\*?|tabularx)\}")
+    pattern = re.compile(r"\\(begin|end)\{(tabular\*?|tabularx|longtable)\}")
     stack: list[tuple[str, int, int]] = []
     for m in pattern.finditer(tex):
         kind, env_name = m.group(1), m.group(2)
@@ -876,49 +1155,53 @@ def _find_tabular_blocks(tex: str) -> list[tuple[str, int, int, str]]:
 
 
 def _extract_latex_tables(clean_tex: str) -> tuple[list[_ParsedTable], str]:
-    """Extract all LaTeX tables and return `(parsed_tables, prose_without_tables)`."""
-    tables: list[_ParsedTable] = []
+    """Extract all LaTeX tables in true document order and return `(parsed_tables, prose_without_tables)`."""
     table_spans: list[tuple[int, int]] = []
-    table_num = 0
+    candidates: list[tuple[int, str, str, str, str]] = []
 
-    for m in re.finditer(r"\\begin\{table\*?\}(.*?)\\end\{table\*?\}", clean_tex, flags=re.DOTALL):
+    for m in re.finditer(
+        r"\\begin\{(table\*?|sidewaystable\*?)\}(.*?)\\end\{\1\}",
+        clean_tex,
+        flags=re.DOTALL,
+    ):
         table_spans.append((m.start(), m.end()))
-        inner = m.group(1)
+        inner = m.group(2)
+        inner_offset = m.start(2)
         caption = _extract_command_arg(inner, "caption")
         label = _extract_command_arg(inner, "label")
-        tabulars = _find_tabular_blocks(inner)
-        for env_name, _, _, tab_inner in tabulars:
-            table_num += 1
-            t_id = label if label else f"Table {table_num}"
-            parsed = _parse_latex_tabular_block(
-                env_name,
-                tab_inner,
-                table_id=t_id,
-                table_number=table_num,
-                caption=caption,
-                label=label,
-            )
-            if parsed is not None:
-                tables.append(parsed)
+        for env_name, rel_start, _, tab_inner in _find_tabular_blocks(inner):
+            candidates.append((inner_offset + rel_start, env_name, tab_inner, caption, label))
 
-    # Also capture standalone tabular blocks outside table environments
+    # Also capture standalone tabular / longtable blocks outside table/sidewaystable environments
     for env_name, start_pos, end_pos, tab_inner in _find_tabular_blocks(clean_tex):
         if any(ts <= start_pos and end_pos <= te for ts, te in table_spans):
             continue
         table_spans.append((start_pos, end_pos))
-        table_num += 1
+        caption = _extract_command_arg(tab_inner, "caption") if env_name == "longtable" else ""
+        label = _extract_command_arg(tab_inner, "label") if env_name == "longtable" else ""
+        candidates.append((start_pos, env_name, tab_inner, caption, label))
+
+    # Sort all extracted tables by source offset so Table 1, Table 2, ... reflect document order
+    candidates.sort(key=lambda item: item[0])
+
+    tables: list[_ParsedTable] = []
+    table_num = 0
+    for _, env_name, tab_inner, caption, label in candidates:
+        next_num = table_num + 1
+        t_id = label if label else f"Table {next_num}"
         parsed = _parse_latex_tabular_block(
             env_name,
             tab_inner,
-            table_id=f"Table {table_num}",
-            table_number=table_num,
-            caption="",
-            label="",
+            table_id=t_id,
+            table_number=next_num,
+            caption=caption,
+            label=label,
         )
         if parsed is not None:
+            table_num = next_num
             tables.append(parsed)
 
-    # Construct prose body excluding table spans and preamble/references
+    # Construct prose body excluding table spans and ONLY bibliography blocks (preserving Appendix)
     body_text = clean_tex
     table_spans.sort()
     parts: list[str] = []
@@ -929,14 +1212,7 @@ def _extract_latex_tables(clean_tex: str) -> tuple[list[_ParsedTable], str]:
             parts.append("\n")
             cursor = e
     parts.append(body_text[cursor:])
-    prose = "".join(parts)
-
-    doc_m = re.search(r"\\begin\{document\}(.*?)\\end\{document\}", prose, flags=re.DOTALL)
-    if doc_m:
-        prose = doc_m.group(1)
-    ref_m = re.search(r"\\(?:begin\{thebibliography\}|bibliography\{)", prose, flags=re.IGNORECASE)
-    if ref_m:
-        prose = prose[: ref_m.start()]
+    prose = _latex_body_excluding_refs("".join(parts))
     return tables, prose
 
 
@@ -944,7 +1220,52 @@ _MD_SEP_ROW_RE = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*
 _MD_CAPTION_RE = re.compile(r"(?:Table\s+(\d+)|표\s*(\d+))", flags=re.IGNORECASE)
 
 
+def _has_closing_md_math(s: str, start: int, delim_len: int) -> bool:
+    """Return True if inline `$` or `$$` opening at `start` has a valid matching closing delimiter."""
+    n = len(s)
+    if delim_len == 1:
+        if start + 1 >= n or s[start + 1].isspace():
+            return False
+        j = start + 1
+        while j < n:
+            if s[j] == "\\":
+                j += 2
+                continue
+            if s[j] == "$":
+                if j > start + 1 and not s[j - 1].isspace() and not (j + 1 < n and s[j + 1].isdigit()):
+                    return True
+                return False
+            j += 1
+        return False
+    j = start + 2
+    while j + 1 < n:
+        if s[j] == "\\":
+            j += 2
+            continue
+        if s[j] == "$" and s[j + 1] == "$":
+            return True
+        j += 1
+    return False
+
+
+def _has_closing_backticks(s: str, start: int, tick_count: int) -> bool:
+    n = len(s)
+    j = start + tick_count
+    while j < n:
+        if s[j] == "`":
+            k = 0
+            while j + k < n and s[j + k] == "`":
+                k += 1
+            if k == tick_count:
+                return True
+            j += k
+            continue
+        j += 1
+    return False
+
+
 def _split_md_pipe_row(line: str) -> list[str]:
+    """Split a Markdown pipe row on unescaped `|` outside `$...$` math and backtick code spans."""
     s = line.strip()
     if s.startswith("|"):
         s = s[1:]
@@ -952,18 +1273,52 @@ def _split_md_pipe_row(line: str) -> list[str]:
         s = s[:-1]
     cells: list[str] = []
     buf: list[str] = []
+    math_delim = 0
+    code_ticks = 0
     i = 0
-    while i < len(s):
-        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] == "|":
-            buf.append("|")
-            i += 2
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        if code_ticks == 0 and ch == "\\" and i + 1 < n:
+            nxt = s[i + 1]
+            if nxt == "|":
+                buf.append("\\|" if math_delim else "|")
+                i += 2
+                continue
+            if nxt == "$":
+                buf.append(ch)
+                buf.append(nxt)
+                i += 2
+                continue
+        if math_delim == 0 and ch == "`":
+            k = 0
+            while i + k < n and s[i + k] == "`":
+                k += 1
+            if code_ticks == 0 and _has_closing_backticks(s, i, k):
+                code_ticks = k
+            elif code_ticks == k:
+                code_ticks = 0
+            buf.append(s[i : i + k])
+            i += k
             continue
-        if s[i] == "|":
+        if code_ticks == 0 and ch == "$":
+            dlen = 2 if (i + 1 < n and s[i + 1] == "$") else 1
+            if math_delim == 0 and _has_closing_md_math(s, i, dlen):
+                math_delim = dlen
+                buf.append(s[i : i + dlen])
+                i += dlen
+                continue
+            if math_delim == dlen:
+                math_delim = 0
+                buf.append(s[i : i + dlen])
+                i += dlen
+                continue
+        if ch == "|" and math_delim == 0 and code_ticks == 0:
             cells.append("".join(buf).strip())
             buf = []
             i += 1
             continue
-        buf.append(s[i])
+        buf.append(ch)
         i += 1
     cells.append("".join(buf).strip())
     return cells
@@ -1047,10 +1402,7 @@ def _extract_markdown_tables(md_text: str) -> tuple[list[_ParsedTable], str]:
         i += 1
 
     prose_lines = [ln for idx, ln in enumerate(lines) if idx not in table_line_indices]
-    prose = "\n".join(prose_lines)
-    ref_m = re.search(r"(?:^|\n)#{1,3}\s*(?:references|bibliography)\b", prose, flags=re.IGNORECASE)
-    if ref_m:
-        prose = prose[: ref_m.start()]
+    prose = _plain_text_excluding_references("\n".join(prose_lines))
     return tables, prose
 
 
@@ -1063,7 +1415,9 @@ def _cell_tol(cell: _ParsedCell) -> float:
 
 
 def _pair_tol(cell_a: _ParsedCell, cell_b: _ParsedCell) -> float:
-    return max(_cell_tol(cell_a), _cell_tol(cell_b)) + 1e-9
+    va = abs(float(cell_a.val)) if cell_a.val is not None else 0.0
+    vb = abs(float(cell_b.val)) if cell_b.val is not None else 0.0
+    return max(_cell_tol(cell_a), _cell_tol(cell_b)) + 1e-12 * max(va, vb, 1e-15)
 
 
 def _is_valid_second_best(
@@ -1104,6 +1458,8 @@ def _audit_single_table(
     numeric_cols: list[str] = []
     recognized_metric_cols = 0
     comparable_rows = [r for r in table.rows if not r.is_summary]
+    row_index_map = {id(r): idx + 1 for idx, r in enumerate(comparable_rows)}
+    tbl_id_en = _en_safe_label(table.table_id, f"Table {table.table_number}")
 
     # Determine whether table reports dispersion (±, consistent x (s), or dedicated std/CI column)
     has_pm_any = any(
@@ -1156,7 +1512,7 @@ def _audit_single_table(
 
         blocks_with_bold = [
             bid for bid, b_entries in by_block.items()
-            if any(c.is_bold for _, c in b_entries)
+            if len(b_entries) >= 2 and any(c.is_bold for _, c in b_entries)
         ]
         is_multi_block_bold = len(blocks_with_bold) >= 2
 
@@ -1173,10 +1529,10 @@ def _audit_single_table(
                 ok_global = (v_star_global - score) <= _pair_tol(cell, best_global_cell)
                 block_entries = by_block[row.block_id]
                 ok_block = False
-                if is_multi_block_bold:
+                if is_multi_block_bold and len(block_entries) >= 2:
                     # If entire block is bolded, skip block emphasis; else check block optimum
                     block_bold_cnt = sum(1 for _, bc in block_entries if bc.is_bold)
-                    if block_bold_cnt == len(block_entries) and len(block_entries) >= 2:
+                    if block_bold_cnt == len(block_entries):
                         ok_block = True
                     else:
                         best_block_cell = max(block_entries, key=lambda rc: direction * float(rc[1].val))[1]
@@ -1193,6 +1549,9 @@ def _audit_single_table(
                     )
                     cell_disp = cell.display_val or f"{cell.val:g}"
                     ref_disp = ref_cell.display_val or f"{ref_cell.val:g}"
+                    col_name_en = _en_safe_label(col_name, f"column #{c_idx + 1}")
+                    row_label_en = _en_safe_label(row.row_label, f"row #{row_index_map.get(id(row), 1)}")
+                    ref_row_label_en = _en_safe_label(ref_row.row_label, f"row #{row_index_map.get(id(ref_row), 1)}")
                     issues.append(
                         TableAuditIssue(
                             table_id=table.table_id,
@@ -1205,8 +1564,8 @@ def _audit_single_table(
                                 f"최적값은 행 '{ref_row.row_label}'의 {ref_disp}입니다."
                             ),
                             detail_en=(
-                                f"In column '{col_name}' ({dir_en}), bolded value {cell_disp} in row '{row.row_label}' "
-                                f"is not optimal; best value is {ref_disp} in row '{ref_row.row_label}'."
+                                f"In column '{col_name_en}' ({dir_en}), bolded value {cell_disp} in row '{row_label_en}' "
+                                f"is not optimal; best value is {ref_disp} in row '{ref_row_label_en}'."
                             ),
                         )
                     )
@@ -1216,7 +1575,7 @@ def _audit_single_table(
         if bold_entries and underlined_entries and len(underlined_entries) < len(col_entries):
             blocks_with_ul = [
                 bid for bid, b_entries in by_block.items()
-                if any(c.is_underlined for _, c in b_entries)
+                if len(b_entries) >= 2 and any(c.is_underlined for _, c in b_entries)
             ]
             is_multi_block_ul = is_multi_block_bold or len(blocks_with_ul) >= 2
 
@@ -1233,6 +1592,8 @@ def _audit_single_table(
                     dir_en = "higher is better" if direction > 0 else "lower is better"
                     dir_ko = "높을수록 우수" if direction > 0 else "낮을수록 우수"
                     cell_disp = cell.display_val or f"{cell.val:g}"
+                    col_name_en = _en_safe_label(col_name, f"column #{c_idx + 1}")
+                    row_label_en = _en_safe_label(row.row_label, f"row #{row_index_map.get(id(row), 1)}")
                     issues.append(
                         TableAuditIssue(
                             table_id=table.table_id,
@@ -1245,7 +1606,7 @@ def _audit_single_table(
                                 f"2위(차선) 값과 일치하지 않습니다."
                             ),
                             detail_en=(
-                                f"In column '{col_name}' ({dir_en}), underlined value {cell_disp} in row '{row.row_label}' "
+                                f"In column '{col_name_en}' ({dir_en}), underlined value {cell_disp} in row '{row_label_en}' "
                                 f"does not match the second-best value in the column."
                             ),
                         )
@@ -1271,7 +1632,7 @@ def _audit_single_table(
                     f"표준편차(±std) 또는 신뢰구간(CI) 등 분산 지표가 전혀 보고되지 않았습니다."
                 ),
                 detail_en=(
-                    f"{table.table_id} reports {len(comparable_rows)} performance rows in a stochastic/training context "
+                    f"{tbl_id_en} reports {len(comparable_rows)} performance rows in a stochastic/training context "
                     f"with zero dispersion measures (±std, SE, or CI)."
                 ),
             )
@@ -1299,6 +1660,82 @@ def _extract_small_n(text: str) -> int | None:
     return None
 
 
+def _span_distance(a_start: int, a_end: int, b_start: int, b_end: int) -> int:
+    if a_end <= b_start:
+        return b_start - a_end
+    if b_end <= a_start:
+        return a_start - b_end
+    return 0
+
+
+def _split_rank_clauses(sent: str) -> list[tuple[int, int]]:
+    """Split a sentence into clause spans around `;`, `, whereas`/`while`/`but`, and multi-test `and`."""
+    cuts: list[tuple[int, int]] = []
+    for m in _RANK_CLAUSE_SPLIT_RE.finditer(sent):
+        cuts.append((m.start(), m.end()))
+
+    spans: list[tuple[int, int]] = []
+    cur = 0
+    for c_s, c_e in cuts:
+        if c_s > cur:
+            spans.append((cur, c_s))
+        cur = c_e
+    if cur < len(sent):
+        spans.append((cur, len(sent)))
+    if not spans:
+        spans = [(0, len(sent))]
+
+    # Also split on `and` when one side holds a rank test and the other side holds another statistical test
+    refined: list[tuple[int, int]] = []
+    for s0, s1 in spans:
+        sub = sent[s0:s1]
+        if _RANK_TEST_RE.search(sub) and _OTHER_STAT_TEST_RE.search(sub):
+            and_cuts: list[tuple[int, int]] = []
+            for am in re.finditer(r",?\s+\band\b\s+", sub, flags=re.IGNORECASE):
+                left = sub[: am.start()]
+                right = sub[am.end() :]
+                has_left_test = bool(_RANK_TEST_RE.search(left) or _OTHER_STAT_TEST_RE.search(left))
+                has_right_test = bool(_RANK_TEST_RE.search(right) or _OTHER_STAT_TEST_RE.search(right))
+                if has_left_test and has_right_test:
+                    and_cuts.append((s0 + am.start(), s0 + am.end()))
+            if and_cuts:
+                c = s0
+                for a_s, a_e in and_cuts:
+                    if a_s > c:
+                        refined.append((c, a_s))
+                    c = a_e
+                if c < s1:
+                    refined.append((c, s1))
+                continue
+        refined.append((s0, s1))
+    return refined
+
+
+def _other_test_owns_claim(
+    clause: str,
+    rank_span: tuple[int, int],
+    claim_span: tuple[int, int],
+    other_spans: Sequence[tuple[int, int]],
+) -> bool:
+    """Return True if another statistical test (t-test, ANOVA, etc.) in `clause` owns `claim_span`."""
+    r_s, r_e = rank_span
+    c_s, c_e = claim_span
+    d_rank = _span_distance(r_s, r_e, c_s, c_e)
+    for o_s, o_e in other_spans:
+        # If the other test precedes the claim while the rank test follows it, the preceding test owns it
+        # unless a preposition directly links the claim to the following rank test (e.g., "p < 0.01 by Wilcoxon").
+        if o_e <= c_s and c_e <= r_s:
+            between = clause[c_e:r_s]
+            if not re.search(r"\b(?:by|via|using|under|with|from)\b", between, flags=re.IGNORECASE):
+                return True
+        if r_e <= c_s and c_e <= o_s:
+            continue
+        d_other = _span_distance(o_s, o_e, c_s, c_e)
+        if d_other < d_rank:
+            return True
+    return False
+
+
 def _check_impossible_significance(
     full_text: str,
     *,
@@ -1324,20 +1761,28 @@ def _check_impossible_significance(
             if not _RANK_TEST_RE.search(sent):
                 continue
 
-            for m_test in _RANK_TEST_RE.finditer(sent):
-                # Scope <= 240-char window inside the same sentence first
-                center = (m_test.start() + m_test.end()) // 2
-                win_start = max(0, center - 120)
-                win_end = min(len(sent), win_start + 240)
-                win_start = max(0, win_end - 240)
-                window = sent[win_start:win_end]
+            clause_spans = _split_rank_clauses(sent)
 
-                # Guard against >= 8 paired units (datasets, seeds, runs, folds, n>=8) in the same sentence
+            for m_test in _RANK_TEST_RE.finditer(sent):
+                # Locate the clause containing this rank-test mention
+                cl_start, cl_end = 0, len(sent)
+                for cs, ce in clause_spans:
+                    if cs <= m_test.start() < ce:
+                        cl_start, cl_end = cs, ce
+                        break
+                clause = sent[cl_start:cl_end]
+                rank_rel = (m_test.start() - cl_start, m_test.end() - cl_start)
+
+                # Always respect negated significance on the rank-test clause (even when p-value is present)
+                if _NEGATED_SIG_RE.search(clause):
+                    continue
+
+                # Guard against >= 8 paired units (datasets, seeds, runs, folds, n>=8)
                 if _LARGE_PAIRED_UNIT_RE.search(sent):
                     continue
 
-                found_n = _extract_small_n(window)
-                if found_n is None and window != sent:
+                found_n = _extract_small_n(clause)
+                if found_n is None and clause != sent:
                     found_n = _extract_small_n(sent)
 
                 used_prev = False
@@ -1356,24 +1801,50 @@ def _check_impossible_significance(
                 if found_n is None or not (2 <= found_n <= 7):
                     continue
 
-                # Extract claimed significance level alpha from the sentence containing the rank test
+                other_spans = [(mo.start(), mo.end()) for mo in _OTHER_STAT_TEST_RE.finditer(clause)]
+
+                # Extract claimed significance level alpha and operator (< vs <=/=) from this clause
                 alpha: float | None = None
-                mp = _PVAL_CLAIM_RE.search(window) or _PVAL_CLAIM_RE.search(sent)
-                if mp:
+                is_strict_lt = True
+                op_disp = "<"
+
+                best_mp: re.Match[str] | None = None
+                best_dist: int | None = None
+                for mp in _PVAL_CLAIM_RE.finditer(clause):
+                    if _other_test_owns_claim(clause, rank_rel, (mp.start(), mp.end()), other_spans):
+                        continue
+                    dist = _span_distance(rank_rel[0], rank_rel[1], mp.start(), mp.end())
+                    if best_dist is None or dist < best_dist:
+                        best_dist = dist
+                        best_mp = mp
+
+                if best_mp is not None:
+                    op_raw = best_mp.group(1).strip().lower()
+                    is_strict_lt = op_raw in ("<", "\\lt")
+                    op_disp = "<" if is_strict_lt else ("=" if op_raw == "=" else "<=")
                     try:
-                        alpha = float(mp.group(1))
+                        alpha = float(best_mp.group(2))
                     except ValueError:
                         alpha = None
-                elif (_VERBAL_SIG_RE.search(window) or _VERBAL_SIG_RE.search(sent)) and not _NEGATED_SIG_RE.search(sent):
-                    alpha = 0.05
+                else:
+                    mv = _VERBAL_SIG_RE.search(clause)
+                    if mv and not _other_test_owns_claim(clause, rank_rel, (mv.start(), mv.end()), other_spans):
+                        alpha = 0.05
+                        is_strict_lt = True
+                        op_disp = "<"
 
                 if alpha is None or alpha <= 0.0 or alpha >= 1.0:
                     continue
 
-                is_one_sided = bool(_ONE_SIDED_RE.search(sent) or (used_prev and _ONE_SIDED_RE.search(prev_sent)))
+                is_one_sided = bool(
+                    _ONE_SIDED_RE.search(clause)
+                    or (not _OTHER_STAT_TEST_RE.search(sent) and _ONE_SIDED_RE.search(sent))
+                    or (used_prev and _ONE_SIDED_RE.search(prev_sent))
+                )
                 p_min = (2.0 ** (-found_n)) if is_one_sided else (2.0 ** (1 - found_n))
 
-                if p_min > alpha + 1e-12:
+                is_impossible = (p_min >= alpha - 1e-12) if is_strict_lt else (p_min > alpha + 1e-12)
+                if is_impossible:
                     t_ref = _PLAIN_TABLE_REF_RE.search(sent)
                     tbl_id = f"Table {t_ref.group(1) or t_ref.group(2)}" if t_ref else default_table_id
                     sig_key = (tbl_id, found_n, round(alpha, 6), is_one_sided)
@@ -1399,11 +1870,11 @@ def _check_impossible_significance(
                             row="",
                             detail_ko=(
                                 f"표본 크기 n={found_n}에서 {side_ko} Wilcoxon 부호순위/부호 검정의 최소 가능 p-value는 "
-                                f"{formula}={p_min:.4g}이므로 p < {alpha:g} 유의성 주장은 수학적으로 불가능합니다."
+                                f"{formula}={p_min:.4g}이므로 p {op_disp} {alpha:g} 유의성 주장은 수학적으로 불가능합니다."
                             ),
                             detail_en=(
                                 f"With n={found_n} paired runs/seeds, the exact minimum {side_en} p-value for a Wilcoxon "
-                                f"signed-rank or sign test is {formula}={p_min:.4g}, making p < {alpha:g} mathematically impossible."
+                                f"signed-rank or sign test is {formula}={p_min:.4g}, making p {op_disp} {alpha:g} mathematically impossible."
                             ),
                         )
                     )
@@ -1433,14 +1904,15 @@ def _value_matches_table(
         return True  # Nothing numeric to contradict
 
     for c_entries in col_vals:
-        # 1. Direct match and 2. 100x scaled match
+        # 1. Direct match and 2. 100x scaled match (clamp negative sci-notation decimals so tolerance never explodes)
         for v, _sv, dec, _uf in c_entries:
-            c_tol = max(q_tol, 0.5 * (10.0 ** (-dec)) + 1e-6)
+            safe_dec = max(0, dec)
+            c_tol = max(q_tol, min(0.5, 0.5 * (10.0 ** (-safe_dec))) + 1e-6)
             if abs(quoted_val - v) <= c_tol or abs(quoted_val - abs(v)) <= c_tol:
                 return True
             if abs(v) <= 1.5:
-                scale_dec = max(0, dec - 2)
-                s_tol = max(q_tol, 0.5 * (10.0 ** (-scale_dec)) + 1e-6)
+                scale_dec = max(0, safe_dec - 2)
+                s_tol = max(q_tol, min(0.5, 0.5 * (10.0 ** (-scale_dec))) + 1e-6)
                 if abs(quoted_val - 100.0 * abs(v)) <= s_tol:
                     return True
 
@@ -1448,17 +1920,19 @@ def _value_matches_table(
         m = len(c_entries)
         for i in range(m):
             v1, sv1, d1, u1 = c_entries[i]
+            sd1 = max(0, d1)
             for j in range(m):
                 if i == j:
                     continue
                 v2, sv2, d2, u2 = c_entries[j]
-                pair_tol = max(q_tol, 0.5 * (10.0 ** (-min(d1, d2))) * 2.0 + 1e-6)
+                sd2 = max(0, d2)
+                pair_tol = max(q_tol, min(0.5, 0.5 * (10.0 ** (-min(sd1, sd2))) * 2.0) + 1e-6)
                 diff = abs(v1 - v2)
                 if abs(quoted_val - diff) <= pair_tol:
                     return True
                 if abs(v1) <= 1.5 and abs(v2) <= 1.5:
-                    scale_dec = max(0, min(d1, d2) - 2)
-                    pair_tol_100 = max(q_tol, 0.5 * (10.0 ** (-scale_dec)) * 2.0 + 1e-6)
+                    scale_dec = max(0, min(sd1, sd2) - 2)
+                    pair_tol_100 = max(q_tol, min(0.5, 0.5 * (10.0 ** (-scale_dec)) * 2.0) + 1e-6)
                     if abs(quoted_val - 100.0 * diff) <= pair_tol_100:
                         return True
                 if abs(v2) > 1e-9:
@@ -1533,6 +2007,7 @@ def _check_text_table_mismatches(
                     if dedup_key in seen:
                         continue
                     seen.add(dedup_key)
+                    target_id_en = _en_safe_label(target_table.table_id, f"Table {target_table.table_number}")
                     issues.append(
                         TableAuditIssue(
                             table_id=target_table.table_id,
@@ -1545,7 +2020,7 @@ def _check_text_table_mismatches(
                                 f"해당 표의 셀 값, 100배 환산값, 또는 같은 열의 절대/상대 차이와 일치하지 않습니다."
                             ),
                             detail_en=(
-                                f"Body prose referencing {target_table.table_id} quotes {raw_num}%, which matches "
+                                f"Body prose referencing {target_id_en} quotes {raw_num}%, which matches "
                                 f"no cell value, 100x scaled value, or same-column absolute/relative difference in that table."
                             ),
                         )
@@ -1578,7 +2053,7 @@ def audit_manuscript_tables(bundle: ManuscriptBundle) -> TableAuditReport:
     parsed_tables: list[_ParsedTable] = []
     prose = bundle.full_text
     if source_type == "latex":
-        clean_tex = _strip_latex_comments(bundle.latex_source or "")
+        clean_tex = _strip_latex_ignored_blocks(bundle.latex_source or "")
         if clean_tex:
             parsed_tables, prose = _extract_latex_tables(clean_tex)
     elif source_type == "markdown":

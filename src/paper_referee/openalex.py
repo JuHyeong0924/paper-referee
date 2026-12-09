@@ -23,6 +23,15 @@ def _is_placeholder_key(value: str) -> bool:
     return (not low) or low.startswith(("your_", "replace_", "changeme", "<"))
 
 
+def _safe_int(value: Any, default: int = 0) -> int:
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _read_env_file_value(key_name: str, env_file: Path | None = None) -> str:
     candidates: list[Path] = []
     if env_file is not None:
@@ -35,16 +44,16 @@ def _read_env_file_value(key_name: str, env_file: Path | None = None) -> str:
         if not path.is_file():
             continue
         try:
-            for raw_line in path.read_text(encoding="utf-8").splitlines():
+            for raw_line in path.read_text(encoding="utf-8-sig").splitlines():
                 line = raw_line.strip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue
                 k, v = line.split("=", 1)
                 if k.strip() == key_name:
-                    val = v.strip().strip('"').strip("'")
+                    val = v.strip().strip('"').strip("'").strip()
                     if not _is_placeholder_key(val):
                         return val
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             continue
     return ""
 
@@ -83,11 +92,11 @@ def reconstruct_openalex_abstract(inverted_index: dict[str, list[int]] | None) -
         return ""
     pos_tokens: list[tuple[int, str]] = []
     for word, positions in inverted_index.items():
-        if not isinstance(positions, list):
+        if not isinstance(word, str) or not word or not isinstance(positions, list):
             continue
         for pos in positions:
-            if isinstance(pos, int):
-                pos_tokens.append((pos, str(word)))
+            if isinstance(pos, int) and not isinstance(pos, bool) and pos >= 0:
+                pos_tokens.append((pos, word))
     if not pos_tokens:
         return ""
     pos_tokens.sort(key=lambda item: item[0])
@@ -117,6 +126,8 @@ def fetch_openalex_related_context(
     http_client: httpx.Client | None = None,
 ) -> list[RelatedPaper]:
     """Query public OpenAlex Works API to fetch multidisciplinary peer-reviewed prior art."""
+    if max_results <= 0:
+        return []
     query_seed = f"{title} {abstract[:300]}".strip()
     search_query = _extract_query_terms(query_seed, max_terms=8)
     if not search_query:
@@ -139,17 +150,30 @@ def fetch_openalex_related_context(
         if own_client:
             client.close()
 
+    if not isinstance(payload, dict):
+        return []
+    raw_results = payload.get("results")
+    if not isinstance(raw_results, list):
+        return []
+
     exclude_target = title if exclude_title is None else exclude_title
     norm_exclude = re.sub(r"\W+", "", exclude_target.lower())
     results: list[RelatedPaper] = []
 
-    for work in payload.get("results", []):
+    for work in raw_results:
+        if not isinstance(work, dict):
+            continue
         work_title = re.sub(r"\s+", " ", str(work.get("title") or "")).strip()
         if not work_title:
             continue
         norm_title = re.sub(r"\W+", "", work_title.lower())
-        if norm_exclude and norm_title and (norm_title in norm_exclude or norm_exclude in norm_title):
-            continue
+        if norm_exclude and norm_title:
+            if norm_title == norm_exclude:
+                continue
+            if len(norm_title) >= 12 and len(norm_exclude) >= 12 and (
+                norm_title in norm_exclude or norm_exclude in norm_title
+            ):
+                continue
 
         abstract_text = reconstruct_openalex_abstract(work.get("abstract_inverted_index"))
         if not abstract_text:
@@ -171,8 +195,10 @@ def fetch_openalex_related_context(
             work_id = "OpenAlex"
 
         published = str(work.get("publication_date") or work.get("publication_year") or "").strip()[:10]
-        primary_loc = work.get("primary_location") or {}
-        source_obj = primary_loc.get("source") or {}
+        raw_primary_loc = work.get("primary_location")
+        primary_loc = raw_primary_loc if isinstance(raw_primary_loc, dict) else {}
+        raw_source_obj = primary_loc.get("source")
+        source_obj = raw_source_obj if isinstance(raw_source_obj, dict) else {}
         venue_name = str(source_obj.get("display_name") or "").strip() or "Preprint / OpenAlex"
 
         results.append(
@@ -182,7 +208,7 @@ def fetch_openalex_related_context(
                 published=published,
                 venue=venue_name,
                 summary=summary,
-                cited_by_count=int(work.get("cited_by_count") or 0),
+                cited_by_count=_safe_int(work.get("cited_by_count"), 0),
                 doi=clean_doi,
             )
         )
@@ -213,7 +239,9 @@ def fetch_openalex_venue_evidence(
             timeout=timeout,
         )
         resp.raise_for_status()
-        sources = resp.json().get("results", []) or []
+        payload = resp.json()
+        raw_sources = payload.get("results") if isinstance(payload, dict) else None
+        sources = [s for s in raw_sources if isinstance(s, dict)] if isinstance(raw_sources, list) else []
         if not sources:
             return {"found": False, "query": query, "top_recent_works": []}
 
@@ -230,10 +258,14 @@ def fetch_openalex_venue_evidence(
         source_id = raw_source_id.rsplit("/", 1)[-1] if raw_source_id else ""
 
         topics: list[str] = []
-        for t in (selected.get("topics") or selected.get("x_concepts") or [])[:10]:
-            t_name = str(t.get("display_name") or "").strip()
-            if t_name and t_name not in topics:
-                topics.append(t_name)
+        raw_topics = selected.get("topics") or selected.get("x_concepts") or []
+        if isinstance(raw_topics, list):
+            for t in raw_topics[:10]:
+                if not isinstance(t, dict):
+                    continue
+                t_name = str(t.get("display_name") or "").strip()
+                if t_name and t_name not in topics:
+                    topics.append(t_name)
 
         top_recent_works: list[dict[str, Any]] = []
         if source_id:
@@ -251,23 +283,33 @@ def fetch_openalex_venue_evidence(
                     timeout=timeout,
                 )
                 works_resp.raise_for_status()
-                for work in works_resp.json().get("results", []) or []:
+                works_payload = works_resp.json()
+                raw_works = works_payload.get("results") if isinstance(works_payload, dict) else None
+                for work in (raw_works if isinstance(raw_works, list) else []):
+                    if not isinstance(work, dict):
+                        continue
                     w_concepts: list[str] = []
-                    for c in (work.get("topics") or work.get("concepts") or [])[:5]:
-                        cname = str(c.get("display_name") or "").strip()
-                        if cname and cname not in w_concepts:
-                            w_concepts.append(cname)
+                    raw_concepts = work.get("topics") or work.get("concepts") or []
+                    if isinstance(raw_concepts, list):
+                        for c in raw_concepts[:5]:
+                            if not isinstance(c, dict):
+                                continue
+                            cname = str(c.get("display_name") or "").strip()
+                            if cname and cname not in w_concepts:
+                                w_concepts.append(cname)
                     top_recent_works.append(
                         {
                             "title": str(work.get("title") or "").strip(),
                             "publication_year": work.get("publication_year"),
-                            "cited_by_count": int(work.get("cited_by_count") or 0),
+                            "cited_by_count": _safe_int(work.get("cited_by_count"), 0),
                             "concepts": w_concepts,
                         }
                     )
             except (httpx.HTTPError, ValueError):
                 pass
 
+        raw_issn = selected.get("issn")
+        issn_list = list(raw_issn) if isinstance(raw_issn, list) else []
         return {
             "found": True,
             "query": query,
@@ -275,10 +317,10 @@ def fetch_openalex_venue_evidence(
             "display_name": str(selected.get("display_name") or query).strip(),
             "host_organization_name": str(selected.get("host_organization_name") or "").strip(),
             "issn_l": str(selected.get("issn_l") or "").strip(),
-            "issn": list(selected.get("issn") or []),
+            "issn": issn_list,
             "homepage_url": str(selected.get("homepage_url") or "").strip(),
-            "works_count": int(selected.get("works_count") or 0),
-            "cited_by_count": int(selected.get("cited_by_count") or 0),
+            "works_count": _safe_int(selected.get("works_count"), 0),
+            "cited_by_count": _safe_int(selected.get("cited_by_count"), 0),
             "topics": topics,
             "top_recent_works": top_recent_works,
         }

@@ -77,6 +77,41 @@ _ERRATUM_TITLE_PREFIXES: tuple[str, ...] = (
     "comment on",
     "reply to",
     "response to",
+    "author correction",
+    "publisher correction",
+    "correction to",
+    "correction:",
+    "correction",
+    "addendum",
+    "editorial expression of concern",
+)
+_RETRACTED_TITLE_PREFIXES: tuple[str, ...] = (
+    "retracted:",
+    "retraction:",
+    "retraction notice",
+    "retracted article:",
+    "withdrawn:",
+)
+_STRICT_DOI_RE = re.compile(r"^10\.\d{4,9}/[^\s,]+$")
+_EURO_TRANSLIT = str.maketrans(
+    {
+        "ø": "o",
+        "Ø": "O",
+        "œ": "oe",
+        "Œ": "OE",
+        "æ": "ae",
+        "Æ": "AE",
+        "ß": "ss",
+        "ẞ": "SS",
+        "ł": "l",
+        "Ł": "L",
+        "đ": "d",
+        "Đ": "D",
+        "ð": "d",
+        "Ð": "D",
+        "þ": "th",
+        "Þ": "TH",
+    }
 )
 _CONFERENCE_MARKERS_RE = re.compile(
     r"\b(?:proceedings|conference|symposium|workshop|annual\s+meeting|neurips|nips|icml|iclr|cvpr|iccv|eccv|aaai|ijcai|acl|emnlp|naacl|kdd|sigir|icra|iros|neural\s+information\s+processing\s+systems)\b",
@@ -85,27 +120,60 @@ _CONFERENCE_MARKERS_RE = re.compile(
 _AUTHOR_SUFFIXES: frozenset[str] = frozenset({"jr", "sr", "ii", "iii", "iv", "v", "phd", "md"})
 
 
+def _is_retracted_title(title: str) -> bool:
+    low = (title or "").lower().strip()
+    return low.startswith(_RETRACTED_TITLE_PREFIXES)
+
+
 def normalize_doi(raw_doi: str | None) -> str | None:
     """Normalize a raw DOI string to bare lowercase `10.xxxx/...` format."""
-    if not raw_doi:
+    if not raw_doi or not isinstance(raw_doi, str):
         return None
     cleaned = raw_doi.strip()
     cleaned = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"^doi\s*:\s*", "", cleaned, flags=re.IGNORECASE)
-    cleaned = cleaned.strip().rstrip(".,;:)]}'\"")
-    # Preserve balanced parentheses inside DOIs like 10.1016/S0140-6736(97)11096-0
+    cleaned = cleaned.strip().rstrip(".,;:]}'\"")
+    # Preserve balanced parentheses inside DOIs like 10.1000/test(1) or 10.1016/S0140-6736(97)11096-0
     while cleaned.endswith(")") and cleaned.count(")") > cleaned.count("("):
         cleaned = cleaned[:-1]
-    if not cleaned.lower().startswith("10."):
+    cleaned = cleaned.rstrip(".,;:]}'\"")
+    if not _STRICT_DOI_RE.fullmatch(cleaned):
         return None
     return cleaned.lower()
 
 
 def _clean_latex_text(value: str) -> str:
     text = value.strip()
-    # Unwrap simple LaTeX accent commands like {\"o} or \'{e}
-    text = re.sub(r"\\[`'^\"~=.uvHcdbtr]\{?([A-Za-z])\}?", r"\1", text)
-    text = re.sub(r"\\[a-zA-Z]+\*?\{([^{}]*)\}", r"\1", text)
+    # Normalize special TeX letters before accent stripping (preserving \textbf, \textit, \url, \underline)
+    for cmd, repl in (
+        ("o", "o"),
+        ("O", "O"),
+        ("ss", "ss"),
+        ("ae", "ae"),
+        ("AE", "AE"),
+        ("oe", "oe"),
+        ("OE", "OE"),
+        ("aa", "a"),
+        ("AA", "A"),
+        ("l", "l"),
+        ("L", "L"),
+        ("i", "i"),
+        ("j", "j"),
+    ):
+        text = re.sub(rf"\\{cmd}(?![A-Za-z])(?:\{{\}}|\s+(?=[a-z]))?", repl, text)
+    # Non-alphabetic LaTeX accents: {\"o}, \'{e}, \'e, \~n, etc.
+    text = re.sub(r"\\[`'^\"~=.](?:\{\s*([A-Za-z])\s*\}|([A-Za-z]))", lambda m: m.group(1) or m.group(2), text)
+    # Alphabetic LaTeX accents require {arg} or whitespace (never match \textbf, \textit, \url, \underline)
+    text = re.sub(r"\\[uvHcdbtkr]\{\s*([A-Za-z])\s*\}", r"\1", text)
+    text = re.sub(r"\\[uvHcdbtkr]\s+([A-Za-z])", r"\1", text)
+    # Iteratively unwrap multi-letter formatting macros like \textbf{\textit{...}}, \url{...}, \underline{...}
+    for _ in range(6):
+        unwrapped = re.sub(r"\\[a-zA-Z]+\*?\{([^{}]*)\}", r"\1", text)
+        if unwrapped == text:
+            break
+        text = unwrapped
+    # Convert LaTeX non-breaking spaces (~) into regular spaces (after \~ accents, preserving URL /~user)
+    text = re.sub(r"(?<![/\\])~", " ", text)
     text = text.replace("{", "").replace("}", "")
     text = re.sub(r"\s+", " ", text).strip()
     return text
@@ -113,7 +181,11 @@ def _clean_latex_text(value: str) -> str:
 
 def _normalize_title_for_compare(title: str) -> str:
     cleaned = _clean_latex_text(title).lower()
-    cleaned = re.sub(r"^(?:retracted|retraction|withdrawn)\s*[:\-–—]\s*", "", cleaned)
+    cleaned = re.sub(
+        r"^(?:retracted(?:\s+article)?|retraction(?:\s+notice)?|withdrawn)\s*[:\-–—]\s*",
+        "",
+        cleaned,
+    )
     cleaned = re.sub(r"[^a-z0-9\s]", " ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
@@ -192,6 +264,10 @@ def _iter_bibtex_entry_spans(
                     elif ch == '"' and depth == 1 and not _is_escaped_bs(bibtex_text, cursor):
                         in_quotes = False
                 else:
+                    if ch == "%" and depth == 1 and not _is_escaped_bs(bibtex_text, cursor):
+                        nl = bibtex_text.find("\n", cursor + 1)
+                        cursor = length if nl == -1 else nl + 1
+                        continue
                     if ch == '"' and depth == 1 and not _is_escaped_bs(bibtex_text, cursor):
                         in_quotes = True
                     elif ch == "{" and not _is_escaped_bs(bibtex_text, cursor):
@@ -213,6 +289,10 @@ def _iter_bibtex_entry_spans(
                     elif ch == '"' and brace_depth == 0 and not _is_escaped_bs(bibtex_text, cursor):
                         in_quotes = False
                 else:
+                    if ch == "%" and paren_depth == 1 and brace_depth == 0 and not _is_escaped_bs(bibtex_text, cursor):
+                        nl = bibtex_text.find("\n", cursor + 1)
+                        cursor = length if nl == -1 else nl + 1
+                        continue
                     if ch == '"' and brace_depth == 0 and not _is_escaped_bs(bibtex_text, cursor):
                         in_quotes = True
                     elif ch == "{" and not _is_escaped_bs(bibtex_text, cursor):
@@ -256,7 +336,11 @@ def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
 
         title = _clean_latex_text(fields.get("title", ""))
         raw_author = _clean_latex_text(fields.get("author", ""))
-        authors = [a.strip() for a in re.split(r"\s+and\s+", raw_author) if a.strip()] if raw_author else []
+        authors = (
+            [a.strip() for a in re.split(r"\s+and\s+", raw_author, flags=re.IGNORECASE) if a.strip()]
+            if raw_author
+            else []
+        )
 
         year: int | None = None
         year_match = _YEAR_RE.search(fields.get("year", ""))
@@ -276,7 +360,12 @@ def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
         if eprint and (archive_prefix == "arxiv" or re.match(r"^\d{4}\.\d{4,5}", eprint)):
             arxiv_id = re.sub(r"^arxiv:", "", eprint, flags=re.IGNORECASE).strip()
         else:
-            arx_m = _ARXIV_RE.search(raw_entry)
+            locator_blob = "\n".join(
+                fields.get(fname, "")
+                for fname in ("eprint", "journal", "booktitle", "howpublished", "url", "note", "doi")
+                if fields.get(fname)
+            )
+            arx_m = _ARXIV_RE.search(locator_blob)
             if arx_m:
                 arxiv_id = arx_m.group(1)
             elif doi and doi.startswith("10.48550/arxiv."):
@@ -337,6 +426,50 @@ def _extract_reference_block(text: str) -> str:
     return tail.strip()
 
 
+_SURNAME_PARTICLES_RE = re.compile(
+    r"^(?:(?:van|von|de|del|della|di|da|du|la|le|der|den|ten|ter)\s+)+",
+    flags=re.IGNORECASE,
+)
+
+
+_NON_INITIAL_PERIOD_RE = re.compile(
+    r"(?<![A-Z\u00C0-\u00D6\u00D8-\u00DE])(?<!-[a-z])(?<!\bJr)(?<!\bSr)(?<!\bDr)\.\s+"
+)
+
+
+def _extract_text_ref_authors(cleaned: str) -> list[str]:
+    """Extract author names from a formatted reference string without truncating on initials like `T.`."""
+    body = re.sub(r"^(?:\[\d+\]|\d+\.)\s*", "", cleaned).strip()
+    authors_part = ""
+
+    # 1. Text before quoted title ("...", “...”, or LaTeX ``...'')
+    q_m = re.search(r"(?:``|[\"“])", body)
+    if q_m and q_m.start() >= 3:
+        authors_part = body[: q_m.start()].strip(" ,.;:")
+    else:
+        # 2. Text before parenthesized publication year (YYYY) only when no sentence-ending period precedes it
+        yr_m = re.search(r"\(\s*(?:19|20)\d{2}[a-z]?\s*\)", body)
+        if yr_m and yr_m.start() >= 3:
+            before_yr = body[: yr_m.start()].strip(" ,;:")
+            if not _NON_INITIAL_PERIOD_RE.search(before_yr):
+                authors_part = before_yr.strip(" ,.;:")
+        # 3. Initial-safe split on first sentence-ending period (not after single uppercase initial like "T.")
+        if not authors_part:
+            segs = _NON_INITIAL_PERIOD_RE.split(body, maxsplit=1)
+            if len(segs) >= 2:
+                authors_part = segs[0].strip(" ,.;:")
+
+    if not authors_part:
+        return []
+    authors_part = _clean_latex_text(authors_part)
+    parts = [
+        a.strip(" .")
+        for a in re.split(r",|\band\b|&", authors_part, flags=re.IGNORECASE)
+        if len(a.strip(" .")) >= 2
+    ]
+    return parts[:6]
+
+
 def _parse_single_reference_line(raw_ref: str, key: str, source: str = "text") -> CitationEntry | None:
     cleaned = re.sub(r"-\s*\n\s*", "", raw_ref)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
@@ -349,17 +482,31 @@ def _parse_single_reference_line(raw_ref: str, key: str, source: str = "text") -
     arxiv_match = _ARXIV_RE.search(cleaned)
     arxiv_id = arxiv_match.group(1) if arxiv_match else None
 
+    # Mask URLs, DOIs, arXiv IDs, and page ranges before extracting publication year
+    year_search_text = re.sub(r"https?://\S+", " ", cleaned)
+    year_search_text = re.sub(r"\bdoi\s*:\s*\S+", " ", year_search_text, flags=re.IGNORECASE)
+    year_search_text = _DOI_RE.sub(" ", year_search_text)
+    year_search_text = _ARXIV_RE.sub(" ", year_search_text)
+    year_search_text = _ARXIV_DOI_OR_URL_RE.sub(" ", year_search_text)
+    year_search_text = re.sub(r"\b\d{4}\.\d{4,5}(?:v\d+)?\b", " ", year_search_text)
+    year_search_text = re.sub(
+        r"\b(?:pp?\.?|pages?)\s*\d+\s*[-–—]+\s*\d+\b",
+        " ",
+        year_search_text,
+        flags=re.IGNORECASE,
+    )
+    year_search_text = re.sub(r"\b\d+\s*:\s*\d+\s*[-–—]+\s*\d+\b", " ", year_search_text)
+
     # Prefer parenthesized year like (2023), else last plausible publication year
-    paren_years = re.findall(r"\(((?:19|20)\d{2})[a-z]?\)", cleaned)
+    paren_years = re.findall(r"\(((?:19|20)\d{2})[a-z]?\)", year_search_text)
     if paren_years:
         year = int(paren_years[0])
     else:
-        all_years = [int(y) for y in _YEAR_RE.findall(cleaned) if 1900 <= int(y) <= 2030]
+        all_years = [int(y) for y in _YEAR_RE.findall(year_search_text) if 1900 <= int(y) <= 2030]
         year = all_years[-1] if all_years else None
 
     title = _guess_title_from_reference(cleaned)
-    authors_part = cleaned.split(".", 1)[0].strip() if "." in cleaned else ""
-    authors = [a.strip() for a in re.split(r",|\band\b|&", authors_part) if len(a.strip()) >= 2][:6]
+    authors = _extract_text_ref_authors(cleaned)
 
     if not doi and not arxiv_id and len(title) < 10:
         return None
@@ -398,6 +545,11 @@ def _guess_title_from_reference(ref_text: str) -> str:
     body = re.sub(r"https?://\S+", "", body).strip()
     body = re.sub(r"\bdoi\s*:\s*\S+", "", body, flags=re.IGNORECASE).strip()
 
+    # LaTeX double quotes: ``Title here.''
+    latex_quoted = re.search(r"``((?:(?!'').){5,260})''", body)
+    if latex_quoted:
+        return _clean_latex_text(latex_quoted.group(1).rstrip("., "))
+
     # Quoted title: "Title here." or “Title here.”
     quoted = re.search(r"[\"“]([^\"”]{5,260})[\"”]", body)
     if quoted:
@@ -435,6 +587,18 @@ def _guess_title_from_reference(ref_text: str) -> str:
     return _clean_latex_text(body[:200])
 
 
+def _looks_like_author_year_start(ln: str) -> bool:
+    """Detect author-year reference starts including surname particles (`van der`) and non-ASCII uppercase (`Öztürk`)."""
+    rest = _SURNAME_PARTICLES_RE.sub("", ln.strip())
+    if not rest or not rest[0].isupper():
+        return False
+    m = re.match(
+        r"^[^\W\d_][^\W\d_'\-]{1,25}(?:\s+(?:(?:van|von|de|del|della|di|da|du|la|le|der|den|ten|ter)\s+)?[^\W\d_][^\W\d_'\-]{1,25})?,\s*([^\W\d_])\.",
+        rest,
+    )
+    return bool(m and m.group(1).isupper())
+
+
 def parse_text_references(text: str) -> list[CitationEntry]:
     """Extract references from a PDF, LaTeX, or Markdown References/Bibliography section."""
     ref_block = _extract_reference_block(text)
@@ -466,8 +630,8 @@ def parse_text_references(text: str) -> list[CitationEntry]:
         if entries:
             return entries
 
-    # 3. Numbered dot citations: 1. ..., 2. ...
-    num_matches = list(re.finditer(r"(?:^|\n)\s*(\d{1,3})\.\s+(?=[A-Z])", ref_block))
+    # 3. Numbered dot citations: 1. ..., 2. ... (supports Unicode uppercase & lowercase surname particles)
+    num_matches = list(re.finditer(r"(?:^|\n)\s*(\d{1,3})\.\s+(?=[^\W\d_])", ref_block))
     if len(num_matches) >= 1:
         for idx, m in enumerate(num_matches):
             start = m.end()
@@ -482,16 +646,13 @@ def parse_text_references(text: str) -> list[CitationEntry]:
     lines = [ln.strip() for ln in ref_block.splitlines()]
     grouped: list[str] = []
     current: list[str] = []
-    author_start_re = re.compile(
-        r"^[A-Z][A-Za-z'\-]{1,25}(?:\s+[A-Z][A-Za-z'\-]{1,25})?,\s*[A-Z]\."
-    )
     for ln in lines:
         if not ln:
             if current:
                 grouped.append(" ".join(current))
                 current = []
             continue
-        if current and author_start_re.match(ln) and len(" ".join(current)) >= 45:
+        if current and _looks_like_author_year_start(ln) and len(" ".join(current)) >= 45:
             grouped.append(" ".join(current))
             current = [ln]
         else:
@@ -508,18 +669,30 @@ def parse_text_references(text: str) -> list[CitationEntry]:
 
 
 def _crossref_is_retracted(message: dict[str, Any]) -> bool:
+    if not isinstance(message, dict):
+        return False
     for field_name in ("update-to", "updated-by"):
-        for upd in message.get(field_name) or []:
+        raw_updates = message.get(field_name)
+        if not isinstance(raw_updates, list):
+            continue
+        for upd in raw_updates:
+            if not isinstance(upd, dict):
+                continue
             upd_type = str(upd.get("type") or "").lower()
             upd_label = str(upd.get("label") or "").lower()
             if "retract" in upd_type or "retract" in upd_label:
                 return True
-    relation = message.get("relation") or {}
-    if relation.get("is-retracted-by"):
+    relation = message.get("relation")
+    if isinstance(relation, dict) and relation.get("is-retracted-by"):
         return True
-    titles = message.get("title") or []
-    first_title = str(titles[0] if titles else "").lower().strip()
-    if first_title.startswith(("retracted:", "retraction:", "retraction notice")):
+    raw_titles = message.get("title")
+    if isinstance(raw_titles, str):
+        first_title = raw_titles
+    elif isinstance(raw_titles, list) and raw_titles:
+        first_title = str(raw_titles[0] or "")
+    else:
+        first_title = ""
+    if _is_retracted_title(first_title):
         return True
     return False
 
@@ -587,18 +760,29 @@ def _batch_lookup_datacite_dois(
         if resp is None or resp.status_code != 200:
             continue
         try:
-            records = resp.json().get("data") or []
+            payload = resp.json()
         except ValueError:
             continue
+        if not isinstance(payload, dict):
+            continue
+        records = payload.get("data")
+        if not isinstance(records, list):
+            continue
         for rec in records:
+            if not isinstance(rec, dict):
+                continue
             rec_doi = normalize_doi(rec.get("id"))
-            attrs = rec.get("attributes") or {}
-            titles = attrs.get("titles") or []
-            title = str((titles[0] or {}).get("title") or "").strip() if titles else ""
+            raw_attrs = rec.get("attributes")
+            attrs = raw_attrs if isinstance(raw_attrs, dict) else {}
+            raw_titles = attrs.get("titles")
+            titles = raw_titles if isinstance(raw_titles, list) else []
+            first_t = titles[0] if titles and isinstance(titles[0], dict) else {}
+            title = str(first_t.get("title") or "").strip()
             pub_yr = attrs.get("publicationYear")
-            year = int(pub_yr) if isinstance(pub_yr, int) else None
+            year = int(pub_yr) if isinstance(pub_yr, int) and not isinstance(pub_yr, bool) else None
             authors: list[str] = []
-            for creator in attrs.get("creators") or []:
+            raw_creators = attrs.get("creators")
+            for creator in (raw_creators if isinstance(raw_creators, list) else []):
                 if not isinstance(creator, dict):
                     continue
                 c_name = str(creator.get("name") or "").strip()
@@ -614,11 +798,39 @@ def _batch_lookup_datacite_dois(
 
 
 def _crossref_extract_year(message: dict[str, Any]) -> int | None:
+    if not isinstance(message, dict):
+        return None
     for key in ("published-print", "published-online", "issued", "created"):
-        parts = (message.get(key) or {}).get("date-parts") or []
-        if parts and parts[0] and isinstance(parts[0][0], int):
+        block = message.get(key)
+        if not isinstance(block, dict):
+            continue
+        parts = block.get("date-parts")
+        if (
+            isinstance(parts, list)
+            and parts
+            and isinstance(parts[0], list)
+            and parts[0]
+            and isinstance(parts[0][0], int)
+            and not isinstance(parts[0][0], bool)
+        ):
             return int(parts[0][0])
     return None
+
+
+def _is_published_openalex_work(work: dict[str, Any]) -> bool:
+    if not isinstance(work, dict):
+        return False
+    w_doi = normalize_doi(work.get("doi"))
+    w_type = str(work.get("type") or "").lower().strip()
+    return bool(w_doi and _is_valid_published_doi(w_doi) and w_type not in _REJECT_CANDIDATE_TYPES)
+
+
+def _index_openalex_work(found: dict[str, dict[str, Any]], key: str, work: dict[str, Any]) -> None:
+    """Index an OpenAlex work without letting an unmerged preprint overwrite an already-indexed published work."""
+    existing = found.get(key)
+    if existing is not None and _is_published_openalex_work(existing) and not _is_published_openalex_work(work):
+        return
+    found[key] = work
 
 
 def _batch_lookup_openalex_dois(
@@ -645,11 +857,19 @@ def _batch_lookup_openalex_dois(
                 break
             if resp.status_code != 200:
                 continue
+            payload = resp.json()
+            if not isinstance(payload, dict):
+                continue
+            raw_results = payload.get("results")
+            if not isinstance(raw_results, list):
+                continue
             chunk_set = {d.lower() for d in chunk}
-            for work in resp.json().get("results", []) or []:
+            for work in raw_results:
+                if not isinstance(work, dict):
+                    continue
                 w_doi = normalize_doi(work.get("doi"))
                 if w_doi:
-                    found[w_doi] = work
+                    _index_openalex_work(found, w_doi, work)
 
                 # Also index merged works by any queried arXiv DOI present in ids or locations
                 candidate_refs: list[str] = []
@@ -659,7 +879,8 @@ def _batch_lookup_openalex_dois(
                         val = ids_obj.get(key)
                         if isinstance(val, str) and val:
                             candidate_refs.append(val)
-                for loc in work.get("locations") or []:
+                raw_locs = work.get("locations")
+                for loc in (raw_locs if isinstance(raw_locs, list) else []):
                     if not isinstance(loc, dict):
                         continue
                     for key in ("landing_page_url", "pdf_url", "doi"):
@@ -670,12 +891,12 @@ def _batch_lookup_openalex_dois(
                 for ref_str in candidate_refs:
                     ref_doi = normalize_doi(ref_str)
                     if ref_doi and ref_doi in chunk_set:
-                        found[ref_doi] = work
+                        _index_openalex_work(found, ref_doi, work)
                     arx_m = _ARXIV_DOI_OR_URL_RE.search(ref_str)
                     if arx_m:
                         arx_doi = f"10.48550/arxiv.{arx_m.group(1).lower()}"
                         if arx_doi in chunk_set:
-                            found[arx_doi] = work
+                            _index_openalex_work(found, arx_doi, work)
         except (httpx.HTTPError, ValueError):
             continue
     return found, rate_limited
@@ -695,9 +916,13 @@ def _lookup_crossref_doi(
     if resp.status_code != 200:
         return None, False
     try:
-        return resp.json().get("message"), False
+        payload = resp.json()
     except ValueError:
         return None, False
+    if not isinstance(payload, dict):
+        return None, False
+    msg = payload.get("message")
+    return (msg if isinstance(msg, dict) else None), False
 
 
 def _lookup_doi_org_csl(
@@ -761,14 +986,22 @@ def _search_openalex_by_title(
             return None, 0.0, True
         if resp.status_code != 200:
             return None, 0.0, False
+        payload = resp.json()
+        if not isinstance(payload, dict):
+            return None, 0.0, False
+        raw_results = payload.get("results")
+        if not isinstance(raw_results, list):
+            return None, 0.0, False
         best_work: dict[str, Any] | None = None
         best_sim = 0.0
         best_year: int | None = None
-        for work in resp.json().get("results", []) or []:
+        for work in raw_results:
+            if not isinstance(work, dict):
+                continue
             cand_title = str(work.get("title") or "").strip()
             sim = compute_title_similarity(title, cand_title)
             pub_yr = work.get("publication_year")
-            cand_year = int(pub_yr) if isinstance(pub_yr, int) else None
+            cand_year = int(pub_yr) if isinstance(pub_yr, int) and not isinstance(pub_yr, bool) else None
             if _is_better_title_candidate(sim, cand_year, best_sim, best_year, cited_year):
                 best_sim = sim
                 best_work = work
@@ -799,15 +1032,28 @@ def _search_crossref_by_title(
     if resp.status_code != 200:
         return None, 0.0, False
     try:
-        items = (resp.json().get("message") or {}).get("items") or []
+        payload = resp.json()
     except ValueError:
+        return None, 0.0, False
+    if not isinstance(payload, dict):
+        return None, 0.0, False
+    msg = payload.get("message")
+    items = msg.get("items") if isinstance(msg, dict) else None
+    if not isinstance(items, list):
         return None, 0.0, False
     best_item: dict[str, Any] | None = None
     best_sim = 0.0
     best_year: int | None = None
     for item in items:
-        titles = item.get("title") or []
-        cand_title = str(titles[0] if titles else "").strip()
+        if not isinstance(item, dict):
+            continue
+        raw_titles = item.get("title")
+        if isinstance(raw_titles, str):
+            cand_title = raw_titles.strip()
+        elif isinstance(raw_titles, list) and raw_titles:
+            cand_title = str(raw_titles[0] or "").strip()
+        else:
+            cand_title = ""
         sim = compute_title_similarity(title, cand_title)
         cand_year = _crossref_extract_year(item)
         if _is_better_title_candidate(sim, cand_year, best_sim, best_year, cited_year):
@@ -856,6 +1102,7 @@ def _extract_surnames(authors: Sequence[str]) -> list[str]:
         if not raw:
             continue
         cleaned = _clean_latex_text(str(raw))
+        cleaned = cleaned.translate(_EURO_TRANSLIT)
         cleaned = unicodedata.normalize("NFKD", cleaned).encode("ascii", "ignore").decode("ascii").lower()
         cleaned = re.sub(r"\bet\s+al\.?\b", " ", cleaned)
         cleaned = cleaned.strip(" ,;.")
@@ -949,11 +1196,19 @@ def _classify_entry_type(work_type: str, venue: str) -> Literal["article", "inpr
 
 
 def _is_erratum_title(cand_title: str, ref_title: str) -> bool:
+    raw_c = (cand_title or "").strip().lower()
+    raw_r = (ref_title or "").strip().lower()
     c_low = _normalize_title_for_compare(cand_title)
     r_low = _normalize_title_for_compare(ref_title)
     for pref in _ERRATUM_TITLE_PREFIXES:
-        if c_low.startswith(pref) and not r_low.startswith(pref):
-            return True
+        if pref.endswith(":"):
+            if raw_c.startswith(pref) and not raw_r.startswith(pref):
+                return True
+        else:
+            c_hit = c_low == pref or c_low.startswith(pref + " ")
+            r_hit = r_low == pref or r_low.startswith(pref + " ")
+            if c_hit and not r_hit:
+                return True
     return False
 
 
@@ -971,9 +1226,7 @@ def _extract_openalex_published_candidate(work: dict[str, Any]) -> dict[str, Any
     title = str(work.get("title") or "").strip()
     if not title:
         return None
-    is_ret = bool(work.get("is_retracted", False)) or title.lower().startswith(
-        ("retracted:", "retraction:", "withdrawn:")
-    )
+    is_ret = bool(work.get("is_retracted", False)) or _is_retracted_title(title)
     if is_ret:
         return None
     doi = normalize_doi(work.get("doi"))
@@ -1084,6 +1337,7 @@ def _resolve_preprint_upgrade(
     dc_by_doi: dict[str, dict[str, Any]],
     matched_oa_work: dict[str, Any] | None,
     matched_cr_item: dict[str, Any] | None,
+    cached_authors: Sequence[str] | None = None,
     client: httpx.Client,
     timeout: float,
     oa_rate_limited: bool,
@@ -1152,6 +1406,8 @@ def _resolve_preprint_upgrade(
         ref_surnames = _extract_surnames(_openalex_author_names(matched_oa_work))
     if not ref_surnames and matched_cr_item is not None:
         ref_surnames = _extract_surnames(_crossref_author_names(matched_cr_item))
+    if not ref_surnames and cached_authors:
+        ref_surnames = _extract_surnames(cached_authors)
     if not ref_surnames:
         return None, oa_rate_limited, crossref_calls
 
@@ -1215,9 +1471,10 @@ def _resolve_preprint_upgrade(
             if resp.status_code == 429:
                 oa_rate_limited = True
             elif resp.status_code == 200:
-                raw_results = resp.json().get("results") or []
+                oa_payload = resp.json()
+                raw_results = oa_payload.get("results") if isinstance(oa_payload, dict) else None
                 oa_cands = [
-                    c for w in raw_results
+                    c for w in (raw_results if isinstance(raw_results, list) else [])
                     if (c := _extract_openalex_published_candidate(w)) is not None
                 ]
                 oa_best = _select_best(oa_cands, "openalex_search")
@@ -1246,9 +1503,11 @@ def _resolve_preprint_upgrade(
     )
     if cr_resp is not None and cr_resp.status_code == 200:
         try:
-            cr_items = (cr_resp.json().get("message") or {}).get("items") or []
+            cr_payload = cr_resp.json()
+            cr_msg = cr_payload.get("message") if isinstance(cr_payload, dict) else None
+            cr_items = cr_msg.get("items") if isinstance(cr_msg, dict) else None
             cr_cands = [
-                c for it in cr_items
+                c for it in (cr_items if isinstance(cr_items, list) else [])
                 if (c := _extract_crossref_published_candidate(it)) is not None
             ]
             cr_best = _select_best(cr_cands, "crossref_search")
@@ -1269,11 +1528,16 @@ def audit_citations(
 ) -> CitationAuditReport:
     """Verify extracted citations against OpenAlex and CrossRef for existence, metadata, and retractions."""
     total_extracted = len(entries)
-    checked_entries = list(entries[:max_entries])
+    effective_max = max(0, int(max_entries))
+    checked_entries = list(entries[:effective_max])
     skipped_count = max(0, total_extracted - len(checked_entries))
 
     if not checked_entries:
-        return CitationAuditReport(total_extracted=0, total_checked=0)
+        return CitationAuditReport(
+            total_extracted=total_extracted,
+            total_checked=0,
+            skipped_count=skipped_count,
+        )
 
     own_client = http_client is None
     client = http_client or httpx.Client(headers=AUDIT_HEADERS, timeout=timeout, follow_redirects=True)
@@ -1314,6 +1578,7 @@ def audit_citations(
             hit_rate_limit = False
             matched_oa_work: dict[str, Any] | None = None
             matched_cr_item: dict[str, Any] | None = None
+            resolved_authors: list[str] = []
 
             # 0. Reuse cached DOI result if identical DOI already resolved in this audit run
             if lookup_doi and lookup_doi in doi_cache:
@@ -1324,6 +1589,9 @@ def audit_citations(
                 matched_doi = cached["doi"]
                 matched_year = cached["year"]
                 is_retracted = cached["is_retracted"]
+                resolved_authors = list(cached.get("authors") or [])
+                matched_oa_work = cached.get("oa_work")
+                matched_cr_item = cached.get("cr_item")
                 if entry.title and matched_title:
                     title_sim = compute_title_similarity(entry.title, matched_title)
 
@@ -1331,14 +1599,14 @@ def audit_citations(
             if not matched_by_doi and lookup_doi and lookup_doi in oa_by_doi:
                 work = oa_by_doi[lookup_doi]
                 matched_by_doi = True
+                matched_oa_work = work
                 matched_source = "openalex"
                 matched_title = str(work.get("title") or "").strip()
                 matched_doi = normalize_doi(work.get("doi")) or lookup_doi
                 pub_yr = work.get("publication_year")
-                matched_year = int(pub_yr) if isinstance(pub_yr, int) else None
-                is_retracted = bool(work.get("is_retracted", False)) or matched_title.lower().startswith(
-                    ("retracted:", "retraction:")
-                )
+                matched_year = int(pub_yr) if isinstance(pub_yr, int) and not isinstance(pub_yr, bool) else None
+                is_retracted = bool(work.get("is_retracted", False)) or _is_retracted_title(matched_title)
+                resolved_authors = _openalex_author_names(work)
                 if entry.title and matched_title:
                     title_sim = compute_title_similarity(entry.title, matched_title)
 
@@ -1350,7 +1618,8 @@ def audit_citations(
                 matched_title = str(dc_rec.get("title") or "").strip()
                 matched_doi = str(dc_rec.get("doi") or lookup_doi)
                 matched_year = dc_rec.get("year")
-                is_retracted = matched_title.lower().startswith(("retracted:", "retraction:", "withdrawn:"))
+                is_retracted = _is_retracted_title(matched_title)
+                resolved_authors = list(dc_rec.get("authors") or [])
                 if entry.title and matched_title:
                     title_sim = compute_title_similarity(entry.title, matched_title)
 
@@ -1364,12 +1633,14 @@ def audit_citations(
                     hit_rate_limit = True
                 if cr_msg is not None:
                     matched_by_doi = True
+                    matched_cr_item = cr_msg
                     matched_source = "crossref"
-                    titles = cr_msg.get("title") or []
-                    matched_title = str(titles[0] if titles else "").strip()
+                    raw_t = cr_msg.get("title")
+                    matched_title = str(raw_t[0] if isinstance(raw_t, list) and raw_t else (raw_t or "")).strip()
                     matched_doi = normalize_doi(cr_msg.get("DOI")) or lookup_doi
                     matched_year = _crossref_extract_year(cr_msg)
                     is_retracted = _crossref_is_retracted(cr_msg)
+                    resolved_authors = _crossref_author_names(cr_msg)
                     if entry.title and matched_title:
                         title_sim = compute_title_similarity(entry.title, matched_title)
 
@@ -1383,9 +1654,8 @@ def audit_citations(
                     matched_title = str(raw_t[0] if isinstance(raw_t, list) and raw_t else (raw_t or "")).strip()
                     matched_doi = normalize_doi(csl.get("DOI")) or lookup_doi
                     matched_year = _crossref_extract_year(csl)
-                    is_retracted = _crossref_is_retracted(csl) or matched_title.lower().startswith(
-                        ("retracted:", "retraction:", "withdrawn:")
-                    )
+                    is_retracted = _crossref_is_retracted(csl) or _is_retracted_title(matched_title)
+                    resolved_authors = _crossref_author_names(csl)
                     if entry.title and matched_title:
                         title_sim = compute_title_similarity(entry.title, matched_title)
 
@@ -1396,6 +1666,9 @@ def audit_citations(
                     "doi": matched_doi,
                     "year": matched_year,
                     "is_retracted": is_retracted,
+                    "authors": resolved_authors,
+                    "oa_work": matched_oa_work,
+                    "cr_item": matched_cr_item,
                 }
 
             # 3. Title search fallback (OpenAlex -> CrossRef) if no DOI match
@@ -1415,10 +1688,8 @@ def audit_citations(
                     matched_title = str(oa_work.get("title") or "").strip()
                     matched_doi = normalize_doi(oa_work.get("doi")) or ""
                     pub_yr = oa_work.get("publication_year")
-                    matched_year = int(pub_yr) if isinstance(pub_yr, int) else None
-                    is_retracted = bool(oa_work.get("is_retracted", False)) or matched_title.lower().startswith(
-                        ("retracted:", "retraction:")
-                    )
+                    matched_year = int(pub_yr) if isinstance(pub_yr, int) and not isinstance(pub_yr, bool) else None
+                    is_retracted = bool(oa_work.get("is_retracted", False)) or _is_retracted_title(matched_title)
                     title_sim = oa_sim
                 else:
                     if crossref_calls > 0 and not is_mock:
@@ -1433,8 +1704,8 @@ def audit_citations(
                         matched_by_title = True
                         matched_cr_item = cr_item
                         matched_source = "crossref"
-                        titles = cr_item.get("title") or []
-                        matched_title = str(titles[0] if titles else "").strip()
+                        raw_t = cr_item.get("title")
+                        matched_title = str(raw_t[0] if isinstance(raw_t, list) and raw_t else (raw_t or "")).strip()
                         matched_doi = normalize_doi(cr_item.get("DOI")) or ""
                         matched_year = _crossref_extract_year(cr_item)
                         is_retracted = _crossref_is_retracted(cr_item)
@@ -1443,6 +1714,11 @@ def audit_citations(
                         title_sim = max(oa_sim, cr_sim)
 
             # 4. Classify strictly into retracted | metadata_mismatch | verified | unverified
+            explicit_doi = normalize_doi(entry.doi)
+            explicit_non_preprint_doi = bool(
+                explicit_doi
+                and not any(explicit_doi.startswith(pref) for pref in _PREPRINT_DOI_PREFIXES)
+            )
             if (matched_by_doi or matched_by_title) and is_retracted:
                 status = "retracted"
                 reason = f"Retracted publication detected via {matched_source} (DOI: {matched_doi or 'N/A'})."
@@ -1451,7 +1727,7 @@ def audit_citations(
                 norm_matched = _normalize_title_for_compare(matched_title)
                 norm_raw = _normalize_title_for_compare(entry.raw_text)
                 raw_contains_title = bool(
-                    entry.source == "text"
+                    entry.source in ("text", "latex")
                     and len(norm_matched) >= 6
                     and norm_matched in norm_raw
                 )
@@ -1461,12 +1737,12 @@ def audit_citations(
                     if (entry.year is not None and matched_year is not None)
                     else 0
                 )
-                is_merged_arxiv_publish = bool(
+                is_merged_preprint_publish = bool(
                     lookup_doi
-                    and lookup_doi.startswith("10.48550/")
+                    and any(lookup_doi.startswith(pref) for pref in _PREPRINT_DOI_PREFIXES)
                     and matched_doi
                     and matched_doi != lookup_doi
-                    and not matched_doi.startswith("10.48550/")
+                    and not any(matched_doi.startswith(pref) for pref in _PREPRINT_DOI_PREFIXES)
                     and (
                         entry.year is None
                         or matched_year is None
@@ -1479,7 +1755,7 @@ def audit_citations(
                         f"DOI resolved to a different title (similarity={title_sim:.2f}): "
                         f"cited '{entry.title[:80]}' vs indexed '{matched_title[:80]}'."
                     )
-                elif year_diff >= 2 and not is_merged_arxiv_publish:
+                elif year_diff >= 2 and not is_merged_preprint_publish:
                     status = "metadata_mismatch"
                     reason = (
                         f"Publication year mismatch for DOI {matched_doi}: "
@@ -1496,7 +1772,22 @@ def audit_citations(
                     if (entry.year is not None and matched_year is not None)
                     else 0
                 )
-                if year_diff >= 2:
+                if explicit_non_preprint_doi and (
+                    (matched_doi and matched_doi != explicit_doi)
+                    or (not hit_rate_limit and matched_doi != explicit_doi)
+                ):
+                    status = "metadata_mismatch"
+                    if matched_doi and matched_doi != explicit_doi:
+                        reason = (
+                            f"Cited DOI '{explicit_doi}' could not be resolved; "
+                            f"title search matched different DOI '{matched_doi}'."
+                        )
+                    else:
+                        reason = (
+                            f"Cited DOI '{explicit_doi}' could not be resolved across DOI resolvers "
+                            f"despite title match ({title_sim:.2f})."
+                        )
+                elif year_diff >= 2:
                     status = "metadata_mismatch"
                     reason = (
                         f"Title matched ({title_sim:.2f}) via {matched_source}, but publication year differs: "
@@ -1532,6 +1823,7 @@ def audit_citations(
                     dc_by_doi=dc_by_doi,
                     matched_oa_work=matched_oa_work,
                     matched_cr_item=matched_cr_item,
+                    cached_authors=resolved_authors,
                     client=client,
                     timeout=timeout,
                     oa_rate_limited=oa_rate_limited,
@@ -1614,14 +1906,28 @@ def audit_citations(
     )
 
 
+def _skip_bib_ws_and_comments(text: str, pos: int, *, skip_comma: bool = False) -> int:
+    n = len(text)
+    ws_chars = " \t\r\n," if skip_comma else " \t\r\n"
+    while pos < n:
+        ch = text[pos]
+        if ch in ws_chars:
+            pos += 1
+        elif ch == "%":
+            nl = text.find("\n", pos + 1)
+            pos = n if nl == -1 else nl + 1
+        else:
+            break
+    return pos
+
+
 def _parse_bibtex_fields_ordered(fields_str: str) -> list[tuple[str, str, str, str]]:
-    """Parse BibTeX fields in order, returning (orig_name, lower_name, raw_literal, inner_val)."""
+    """Parse BibTeX fields in order, supporting `%` comments and `#` string concatenation."""
     ordered: list[tuple[str, str, str, str]] = []
     i = 0
     n = len(fields_str)
     while i < n:
-        while i < n and fields_str[i] in " \t\r\n,":
-            i += 1
+        i = _skip_bib_ws_and_comments(fields_str, i, skip_comma=True)
         if i >= n:
             break
         name_start = i
@@ -1629,54 +1935,74 @@ def _parse_bibtex_fields_ordered(fields_str: str) -> list[tuple[str, str, str, s
             i += 1
         orig_name = fields_str[name_start:i].strip()
         lower_name = orig_name.lower()
-        while i < n and fields_str[i] in " \t\r\n":
-            i += 1
+        i = _skip_bib_ws_and_comments(fields_str, i)
         if i >= n or fields_str[i] != "=":
-            while i < n and fields_str[i] != ",":
+            while i < n and fields_str[i] not in ",\n":
+                if fields_str[i] == "%":
+                    nl = fields_str.find("\n", i + 1)
+                    i = n if nl == -1 else nl + 1
+                    break
+                i += 1
+            if i < n and fields_str[i] in ",\n":
                 i += 1
             continue
         i += 1  # skip '='
-        while i < n and fields_str[i] in " \t\r\n":
-            i += 1
+        i = _skip_bib_ws_and_comments(fields_str, i)
         if i >= n:
             break
 
         val_lit_start = i
-        if fields_str[i] == "{":
-            depth = 1
-            val_start = i + 1
-            i += 1
-            while i < n and depth > 0:
-                if fields_str[i] == "{" and not _is_escaped_bs(fields_str, i):
-                    depth += 1
-                elif fields_str[i] == "}" and not _is_escaped_bs(fields_str, i):
-                    depth -= 1
+        val_lit_end = i
+        inner_parts: list[str] = []
+
+        while i < n:
+            if fields_str[i] == "{":
+                depth = 1
+                op_start = i + 1
                 i += 1
-            inner_val = fields_str[val_start : i - 1].strip()
-            raw_literal = fields_str[val_lit_start:i].strip()
-        elif fields_str[i] == '"':
-            q_depth = 0
-            val_start = i + 1
-            i += 1
-            while i < n:
-                ch = fields_str[i]
-                if ch == "{" and not _is_escaped_bs(fields_str, i):
-                    q_depth += 1
-                elif ch == "}" and not _is_escaped_bs(fields_str, i):
-                    q_depth = max(0, q_depth - 1)
-                elif ch == '"' and q_depth == 0 and not _is_escaped_bs(fields_str, i):
-                    break
+                while i < n and depth > 0:
+                    if fields_str[i] == "{" and not _is_escaped_bs(fields_str, i):
+                        depth += 1
+                    elif fields_str[i] == "}" and not _is_escaped_bs(fields_str, i):
+                        depth -= 1
+                    i += 1
+                inner_parts.append(fields_str[op_start : i - 1])
+                val_lit_end = i
+            elif fields_str[i] == '"':
+                q_depth = 0
+                op_start = i + 1
                 i += 1
-            inner_val = fields_str[val_start:i].strip()
-            if i < n:
-                i += 1
-            raw_literal = fields_str[val_lit_start:i].strip()
-        else:
-            val_start = i
-            while i < n and fields_str[i] not in ",\r\n}":
-                i += 1
-            inner_val = fields_str[val_start:i].strip()
-            raw_literal = inner_val
+                while i < n:
+                    ch = fields_str[i]
+                    if ch == "{" and not _is_escaped_bs(fields_str, i):
+                        q_depth += 1
+                    elif ch == "}" and not _is_escaped_bs(fields_str, i):
+                        q_depth = max(0, q_depth - 1)
+                    elif ch == '"' and q_depth == 0 and not _is_escaped_bs(fields_str, i):
+                        break
+                    i += 1
+                inner_parts.append(fields_str[op_start:i])
+                if i < n:
+                    i += 1
+                val_lit_end = i
+            else:
+                op_start = i
+                while i < n and fields_str[i] not in ",\r\n}#%":
+                    i += 1
+                token = fields_str[op_start:i].strip()
+                if token:
+                    inner_parts.append(token)
+                    val_lit_end = i
+
+            next_i = _skip_bib_ws_and_comments(fields_str, i)
+            if next_i < n and fields_str[next_i] == "#":
+                i = _skip_bib_ws_and_comments(fields_str, next_i + 1)
+                if i < n:
+                    continue
+            break
+
+        inner_val = "".join(inner_parts).strip()
+        raw_literal = fields_str[val_lit_start:val_lit_end].strip()
 
         if orig_name:
             ordered.append((orig_name, lower_name, raw_literal, inner_val))
@@ -1782,19 +2108,27 @@ def upgrade_bibtex_text(
     if not bibtex_text or "@" not in bibtex_text:
         return bibtex_text, []
 
-    upgrade_by_key: dict[str, tuple[CitationEntry, PublishedUpgradeMatch]] = {
-        it.entry.key: (it.entry, it.published_upgrade)
-        for it in audit_report.items
+    pending_upgrades: list[tuple[int, CitationEntry, PublishedUpgradeMatch]] = [
+        (idx, it.entry, it.published_upgrade)
+        for idx, it in enumerate(audit_report.items)
         if it.entry.key and it.published_upgrade is not None
-    }
-    if not upgrade_by_key:
+    ]
+    if not pending_upgrades:
         return bibtex_text, []
 
+    upgradable_keys = {e.key for _, e, _ in pending_upgrades}
+    all_spans = list(_iter_bibtex_entry_spans(bibtex_text))
+    exact_raw_norms: set[str] = {
+        re.sub(r"\s+", " ", bibtex_text[at_i:cur_i]).strip()[:400]
+        for at_i, cur_i, etype, _o, _c, _bs in all_spans
+        if etype not in ("comment", "preamble", "string")
+    }
     out_parts: list[str] = []
     diffs: list[BibtexUpgradeDiff] = []
     last_copied = 0
+    entry_idx = -1
 
-    for at_idx, cursor, entry_type, open_ch, close_ch, body_start in _iter_bibtex_entry_spans(bibtex_text):
+    for at_idx, cursor, entry_type, open_ch, close_ch, body_start in all_spans:
         raw_entry = bibtex_text[at_idx:cursor]
         body = bibtex_text[body_start : cursor - 1]
 
@@ -1804,12 +2138,94 @@ def upgrade_bibtex_text(
         comma_idx = body.find(",")
         if comma_idx == -1:
             continue
+        entry_idx += 1
         cite_key = body[:comma_idx].strip()
-        if cite_key not in upgrade_by_key:
+        if cite_key not in upgradable_keys:
             continue
 
-        entry, upgrade = upgrade_by_key[cite_key]
         fields_str = body[comma_idx + 1 :]
+        span_fields = _parse_bibtex_fields(fields_str)
+        span_title = _clean_latex_text(span_fields.get("title", ""))
+        span_doi = normalize_doi(span_fields.get("doi"))
+        span_venue = _clean_latex_text(
+            span_fields.get("journal") or span_fields.get("booktitle") or span_fields.get("publisher") or ""
+        )
+        span_eprint = span_fields.get("eprint", "").strip()
+        span_arxiv = ""
+        if span_eprint and (
+            span_fields.get("archiveprefix", "").lower().strip() == "arxiv"
+            or re.match(r"^\d{4}\.\d{4,5}", span_eprint)
+        ):
+            span_arxiv = re.sub(r"^arxiv:", "", span_eprint, flags=re.IGNORECASE).strip()
+        else:
+            loc_blob = "\n".join(
+                span_fields.get(fn, "")
+                for fn in ("eprint", "journal", "booktitle", "howpublished", "url", "note", "doi")
+                if span_fields.get(fn)
+            )
+            arx_m = _ARXIV_RE.search(loc_blob)
+            if arx_m:
+                span_arxiv = arx_m.group(1)
+            elif span_doi and span_doi.startswith("10.48550/arxiv."):
+                span_arxiv = span_doi.split("10.48550/arxiv.", 1)[1]
+        span_raw_norm = re.sub(r"\s+", " ", raw_entry).strip()[:400]
+        span_is_already_published = bool(
+            span_doi
+            and _is_valid_published_doi(span_doi)
+            and span_venue
+            and not _PREPRINT_VENUE_RE.search(span_venue)
+        )
+
+        # Match the exact unconsumed upgrade candidate for this BibTeX entry (duplicate-key safe)
+        matched_pos = -1
+        best_rank = 0
+        for pos, (audit_idx, cand_entry, _cand_up) in enumerate(pending_upgrades):
+            if cand_entry.key != cite_key:
+                continue
+            cand_raw = (cand_entry.raw_text or "").strip()
+            if cand_raw and cand_raw == span_raw_norm:
+                matched_pos = pos
+                best_rank = 100
+                break
+            # If cand_raw exactly matches a different span in this file, never steal it here
+            if cand_raw and cand_raw in exact_raw_norms:
+                continue
+
+            # Reject already-published spans and one-sided or two-sided content mismatches
+            if span_is_already_published:
+                continue
+            cand_arx_bare = re.sub(r"v\d+$", "", (cand_entry.arxiv_id or "").strip().lower())
+            span_arx_bare = re.sub(r"v\d+$", "", span_arxiv.strip().lower())
+            if cand_arx_bare and span_arx_bare != cand_arx_bare:
+                continue
+            cand_title = (cand_entry.title or "").strip()
+            title_sim = 0.0
+            if cand_title:
+                if not span_title:
+                    continue
+                title_sim = compute_title_similarity(cand_title, span_title)
+                if title_sim < 0.85:
+                    continue
+
+            rank = 0
+            if cand_arx_bare and span_arx_bare == cand_arx_bare:
+                rank += 20
+            if cand_title and span_title:
+                rank += 15 if title_sim >= 0.95 else 8
+            if not cand_arx_bare and not cand_title:
+                if audit_idx == entry_idx:
+                    rank += 10
+            elif audit_idx == entry_idx:
+                rank += 5
+            if rank > best_rank:
+                best_rank = rank
+                matched_pos = pos
+
+        if matched_pos == -1:
+            continue
+
+        _, entry, upgrade = pending_upgrades.pop(matched_pos)
+        upgradable_keys = {e.key for _, e, _ in pending_upgrades}
         after_bib = _patch_bibtex_entry(
             raw_entry=raw_entry,
             entry_type=entry_type,

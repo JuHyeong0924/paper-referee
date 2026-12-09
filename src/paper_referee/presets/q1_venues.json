@@ -25,9 +25,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Purely empirical deep learning tuning lacking formal conceptual",
-        "algorithmic",
-        "theoretical foundations."
+        "Purely empirical deep learning tuning lacking formal conceptual, algorithmic, or theoretical foundations"
       ],
       "review_style_notes": "형식적 문제 정의, 계산복잡도·이론적 성질 증명 및 인공지능 원론적 기여도를 최우선으로 평가합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/artificial-intelligence/publish/guide-for-authors",
@@ -58,7 +56,7 @@
       },
       "desk_reject_triggers": [
         "Purely qualitative social science essays without intelligent system design",
-        "or trivial off-the-shelf model applications lacking methodological adaptation or thorough comparison"
+        "Trivial off-the-shelf model applications lacking methodological adaptation or thorough comparison"
       ],
       "review_style_notes": "지능형 의사결정·응용 AI 시스템의 설계 완성도, 다수 최신 베이스라인 비교, 통계적 유의성과 실무 적용성을 중점 평가합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/expert-systems-with-applications",
@@ -88,9 +86,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Off-the-shelf model deployment without architectural",
-        "theoretical",
-        "learning-dynamics contributions."
+        "Off-the-shelf model deployment without architectural, theoretical, or learning-dynamics contributions"
       ],
       "review_style_notes": "신경망 이론·수렴 분석, 학습 동역학의 엄밀성 및 다양한 벤치마크 비교 검증을 중시합니다.",
       "author_guidelines_url": "https://cis.ieee.org/publications/t-neural-networks-and-learning-systems",
@@ -121,8 +117,8 @@
       },
       "desk_reject_triggers": [
         "Narrow engineering case studies",
-        "conference papers republished without substantial new theory",
-        "experiments"
+        "Conference papers republished without substantial new theory or experiments",
+        "Weak or outdated baselines"
       ],
       "review_style_notes": "학회 확장판의 실질적 신규 기여, 광범위한 SOTA 벤치마크와 Ablation 검증, 이론적 통찰을 중시합니다.",
       "author_guidelines_url": "https://www.computer.org/csdl/journal/tp/write-for-us/15088",
@@ -152,8 +148,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Superficial dataset tuning without methodological novelty",
-        "statistical significance testing across multiple benchmarks."
+        "Superficial dataset tuning without methodological novelty or statistical significance testing across multiple benchmarks"
       ],
       "review_style_notes": "알고리즘 독창성, 다수 벤치마크 기반 통계적 유의성 검정 및 계산 효율 분석을 중점 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/information-sciences/publish/guide-for-authors",
@@ -183,9 +178,8 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Incremental application wrappers without mathematical",
-        "algorithmic depth",
-        "unverified proprietary benchmarks."
+        "Incremental application wrappers without mathematical or algorithmic depth",
+        "Unverified proprietary benchmarks"
       ],
       "review_style_notes": "수학적 증명 완결성, 일반화·수렴 이론, 공개 코드와 장기적 방법론 기여도를 엄격히 심사합니다.",
       "author_guidelines_url": "https://www.jmlr.org/author-info.html",
@@ -246,8 +240,8 @@
       },
       "desk_reject_triggers": [
         "Purely applied domain case studies without general ML algorithmic novelty",
-        "urban policy surveys",
-        "or routine domain wrappers"
+        "Urban policy surveys",
+        "Routine domain wrappers"
       ],
       "review_style_notes": "수학적 정식화, 일반화·표현학습 이론, 엄밀한 베이스라인 통제와 Ablation 실험을 최우선으로 심사합니다.",
       "author_guidelines_url": "https://neurips.cc/Conferences/Current/CallForPapers",
@@ -277,10 +271,8 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Transportation traffic control",
-        "electric vehicle charging infrastructure",
-        "logistics routing",
-        "or pure hardware and biology studies lacking language or textual reasoning components"
+        "Transportation traffic control, EV charging infrastructure, or logistics routing unrelated to NLP",
+        "Pure hardware or biology studies lacking language or textual reasoning components"
       ],
       "review_style_notes": "언어·에이전트 행동 분석, 정성적 오류 사례 분석, 재현 가능한 평가 프로토콜과 한계·윤리 검토를 중시합니다.",
       "author_guidelines_url": "https://aclrollingreview.org/cfp",
@@ -310,9 +302,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Small toy retrieval demos lacking offline/online evaluation rigor",
-        "significance tests",
-        "realistic latency analysis."
+        "Small toy retrieval demos lacking offline/online evaluation rigor, significance tests, or realistic latency analysis"
       ],
       "review_style_notes": "표준 IR·추천 벤치마크의 공정 비교, 다중 지표 유의성 검증 및 시스템 확장성을 중시합니다.",
       "author_guidelines_url": "https://dl.acm.org/journal/tois/author-guidelines",
@@ -342,8 +332,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Descriptive social-media counts without methodological innovation",
-        "theoretical/empirical grounding."
+        "Descriptive social-media counts without methodological innovation or theoretical/empirical grounding"
       ],
       "review_style_notes": "방법론 타당성, 데이터 구축 투명성, 실증 비교 및 사회적·정보학적 함의를 중점 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/information-processing-and-management/publish/guide-for-authors",
@@ -373,9 +362,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Generic black-box classifiers lacking knowledge modeling",
-        "explainability",
-        "thorough ablation evidence."
+        "Generic black-box classifiers lacking knowledge modeling, explainability, or thorough ablation evidence"
       ],
       "review_style_notes": "지식 표현·추론 구조의 참신성, Ablation 및 민감도 분석, 재현 가능한 코드 공개를 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/knowledge-based-systems/publish/guide-for-authors",
@@ -405,9 +392,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Domain engineering papers lacking linguistic",
-        "modeling",
-        "NLP evaluation depth."
+        "Domain engineering papers lacking linguistic, modeling, or NLP evaluation depth"
       ],
       "review_style_notes": "깊이 있는 오류·행동 분석, 통계적 검증, 재현성과 윤리·한계 명시를 엄격히 평가합니다.",
       "author_guidelines_url": "https://transacl.org/index.php/tacl/about/submissions",
@@ -438,8 +423,8 @@
       },
       "desk_reject_triggers": [
         "Text-only NLP studies",
-        "pure tabular analytics",
-        "incremental vision backbones lacking clear gains"
+        "Pure tabular analytics",
+        "Incremental vision backbones lacking clear gains or ablations"
       ],
       "review_style_notes": "시각적 표현 혁신, 표준 벤치마크 공정 비교, 정성·실패 사례 분석 및 연산 효율(FLOPs/FPS) 검증을 중시합니다.",
       "author_guidelines_url": "https://cvpr.thecvf.com/Conferences/Current/AuthorGuidelines",
@@ -470,7 +455,7 @@
       },
       "desk_reject_triggers": [
         "High-level business analytics",
-        "generic deep learning pipelines without signal/image formulation rigor."
+        "Generic deep learning pipelines without signal/image formulation rigor"
       ],
       "review_style_notes": "신호·영상 수학적 정식화, 정량 화질 지표(PSNR/SSIM/LPIPS)와 연산 복잡도 검증을 중시합니다.",
       "author_guidelines_url": "https://signalprocessingsociety.org/publications-resources/ieee-transactions-image-processing",
@@ -500,8 +485,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Simulation-only toy control experiments without physical hardware validation",
-        "rigorous real-world transfer analysis."
+        "Simulation-only toy control experiments without physical hardware validation or rigorous real-world transfer analysis"
       ],
       "review_style_notes": "실제 로봇 하드웨어 실험 검증, 실시간성·안정성 증명 및 재현 가능한 동역학·제어 설계를 엄격히 요구합니다.",
       "author_guidelines_url": "https://www.ieee-ras.org/publications/t-ro",
@@ -532,7 +516,7 @@
       },
       "desk_reject_triggers": [
         "Unexpanded conference papers",
-        "narrow engineering prototypes without broad cross-dataset generalization."
+        "Narrow engineering prototypes without broad cross-dataset generalization"
       ],
       "review_style_notes": "기하·표현 이론의 엄밀성, 다중 데이터셋 일반화 검증 및 포괄적 실험 분석을 최우선으로 평가합니다.",
       "author_guidelines_url": "https://link.springer.com/journal/11263/submission-guidelines",
@@ -563,7 +547,7 @@
       },
       "desk_reject_triggers": [
         "Incremental control tweaks",
-        "purely theoretical algorithms lacking major physical robotic demonstration."
+        "Purely theoretical algorithms lacking major physical robotic demonstration"
       ],
       "review_style_notes": "혁신적 물리 시스템 실증, 광범위한 과학·공학적 파급력 및 엄격한 비교·안전성 검증을 심사합니다.",
       "author_guidelines_url": "https://www.science.org/content/page/science-robotics-information-authors",
@@ -593,9 +577,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Annotated paper lists lacking unifying taxonomy",
-        "critical synthesis",
-        "open research agenda"
+        "Annotated paper lists lacking unifying taxonomy, critical synthesis, open research agenda, or transparent paper selection criteria"
       ],
       "review_style_notes": "체계적 문헌 선정 기준, 독창적 분류 체계(Taxonomy), 비교표의 완결성 및 향후 연구 과제의 통찰을 평가합니다.",
       "author_guidelines_url": "https://dl.acm.org/journal/csur/author-guidelines",
@@ -625,9 +607,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Security claims without a formal threat model",
-        "adaptive attacker evaluation",
-        "overhead benchmarks."
+        "Security claims without a formal threat model, adaptive attacker evaluation, or overhead benchmarks"
       ],
       "review_style_notes": "명확한 위협 모델(Threat Model), 적응형 공격 방어 평가, 보안 증명 및 시스템 오버헤드 검증을 요구합니다.",
       "author_guidelines_url": "https://www.computer.org/csdl/journal/tq/write-for-us/15092",
@@ -657,9 +637,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Ad-hoc ML pipelines lacking data-engineering scalability",
-        "complexity bounds",
-        "rigorous baseline control."
+        "Ad-hoc ML pipelines lacking data-engineering scalability, complexity bounds, or rigorous baseline control"
       ],
       "review_style_notes": "시간·공간 복잡도 분석, 대규모 확장성 실험 및 엄밀한 알고리즘 정식화를 중점 심사합니다.",
       "author_guidelines_url": "https://www.computer.org/csdl/journal/tk/write-for-us/15089",
@@ -689,9 +667,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Preliminary tool prototypes lacking threats-to-validity analysis",
-        "replication packages",
-        "real-world repository evaluation."
+        "Preliminary tool prototypes lacking threats-to-validity analysis, replication packages, or real-world repository evaluation"
       ],
       "review_style_notes": "타당성 위협(Threats to Validity) 분석, 실제 오픈소스·산업 저장소 실증 및 복제 패키지 공개를 중시합니다.",
       "author_guidelines_url": "https://www.computer.org/csdl/journal/ts/write-for-us/15091",
@@ -721,9 +697,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Small-scale lab datasets lacking scalability analysis",
-        "deployment validation",
-        "strong modern baselines."
+        "Small-scale lab datasets lacking scalability analysis, deployment validation, or strong modern baselines"
       ],
       "review_style_notes": "대규모 데이터 확장성, 실서비스 배포·온라인 검증 근거 및 공정한 벤치마크 비교를 중시합니다.",
       "author_guidelines_url": "https://kdd.org/",
@@ -754,8 +728,7 @@
       },
       "desk_reject_triggers": [
         "Application-level SQL usage",
-        "pure ML model tweaks without database systems",
-        "query-execution novelty."
+        "Pure ML model tweaks without database systems or query-execution novelty"
       ],
       "review_style_notes": "시스템 아키텍처 설계, 처리량·지연시간 마이크로벤치마크 및 장애·동시성 검증을 엄격히 요구합니다.",
       "author_guidelines_url": "https://vldb.org/pvldb/",
@@ -785,9 +758,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Routine simulations without validation against physical data",
-        "uncertainty quantification",
-        "clear engineering significance."
+        "Routine simulations without validation against physical data, uncertainty quantification, or clear engineering significance"
       ],
       "review_style_notes": "실증적 공학 검증, 불확실성 정량화, 재현성 체크리스트 및 비전공 공학자도 이해 가능한 서술을 중시합니다.",
       "author_guidelines_url": "https://www.nature.com/commseng/submission-guidelines",
@@ -818,8 +789,8 @@
       },
       "desk_reject_triggers": [
         "Narrow single-city engineering case studies lacking generalizable scientific insight",
-        "purely incremental 1-2% ML benchmark tweaks",
-        "or routine software implementation notes"
+        "Purely incremental 1-2% ML benchmark tweaks",
+        "Routine software implementation notes"
       ],
       "review_style_notes": "범학문적 과학 파급력, 일반 과학자 대상 가독성, 메커니즘 규명과 대규모 실증 데이터 완성도를 최우선 심사합니다.",
       "author_guidelines_url": "https://www.nature.com/ncomms/authors/submit",
@@ -850,7 +821,7 @@
       },
       "desk_reject_triggers": [
         "Overly long technical reports exceeding strict length limits",
-        "lacking Significance Statement impact."
+        "Manuscripts lacking Significance Statement impact"
       ],
       "review_style_notes": "엄격한 분량 제한 준수, Significance Statement의 설득력, 다학제 파급력과 통계적 엄밀성을 중점 심사합니다.",
       "author_guidelines_url": "https://www.pnas.org/author-center/submitting-your-manuscript",
@@ -880,7 +851,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Incremental engineering optimizations of interest only to a narrow subfield."
+        "Incremental engineering optimizations of interest only to a narrow subfield"
       ],
       "review_style_notes": "학제 간 보편적 과학적 돌파구, 명확한 메커니즘 규명, 데이터·코드 완전 공개와 간결한 논증 구조를 중시합니다.",
       "author_guidelines_url": "https://www.science.org/content/page/science-advances-information-authors",
@@ -910,9 +881,9 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Private",
-        "access-restricted datasets",
-        "missing persistent DOI repository links"
+        "Private or access-restricted datasets",
+        "Missing persistent DOI repository links",
+        "Hypothesis-testing research articles without open data value"
       ],
       "review_style_notes": "FAIR 원칙 준수, 영구 저장소(Zenodo/Figshare 등) 공개 여부, Technical Validation의 엄밀성과 재사용성을 심사합니다.",
       "author_guidelines_url": "https://www.nature.com/sdata/publish/submission-guidelines",
@@ -943,8 +914,8 @@
       },
       "desk_reject_triggers": [
         "Pure text generation or NLP prompting papers",
-        "qualitative management surveys without algorithms",
-        "or purely conceptual frameworks lacking computational experiments"
+        "Qualitative management surveys without algorithms",
+        "Purely conceptual frameworks lacking computational experiments"
       ],
       "review_style_notes": "조합최적화 문제 정식화, 메타휴리스틱·매트휴리스틱·정해법의 연산 속도 및 해 품질(Optimality Gap) 실증을 최우선 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/computers-and-operations-research",
@@ -975,8 +946,8 @@
       },
       "desk_reject_triggers": [
         "Pure LLM prompting evaluations",
-        "qualitative policy commentaries without OR modeling",
-        "or routine black-box ML benchmarks lacking optimization or decision-theoretic rigor"
+        "Qualitative policy commentaries without OR modeling",
+        "Routine black-box ML benchmarks lacking optimization or decision-theoretic rigor"
       ],
       "review_style_notes": "수리계획 정식화, 정해법·분해 알고리즘의 이론적·계산적 우위, 대규모 인스턴스 벤치마크와 경영 의사결정 통찰을 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/european-journal-of-operational-research",
@@ -1006,9 +977,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Pure mathematical exercises disconnected from production economics",
-        "industrial cost structures",
-        "operational decisions."
+        "Pure mathematical exercises disconnected from production economics, industrial cost structures, or operational decisions"
       ],
       "review_style_notes": "생산·공급망 의사결정 모형의 현실 정합성, 민감도 분석 및 경영·경제적 시사점을 중점 평가합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/international-journal-of-production-economics/publish/guide-for-authors",
@@ -1038,9 +1007,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Pure engineering optimization lacking economic/managerial mechanisms",
-        "identification strategy",
-        "replication materials."
+        "Pure engineering optimization lacking economic/managerial mechanisms, identification strategy, or replication materials"
       ],
       "review_style_notes": "인과식별·이론 모형의 엄밀성, 경영적 통찰의 보편성 및 INFORMS 데이터·코드 공개 정책 준수를 중시합니다.",
       "author_guidelines_url": "https://pubsonline.informs.org/page/mnsc/submission-guidelines",
@@ -1071,8 +1038,8 @@
       },
       "desk_reject_triggers": [
         "Low-level neural architecture tweaks without managerial decision relevance",
-        "pure LLM reasoning puzzles",
-        "or hardware sensor papers unrelated to management science"
+        "Pure LLM reasoning puzzles",
+        "Hardware sensor papers unrelated to management science"
       ],
       "review_style_notes": "경영과학·운영관리 모델의 실무 파급력, 명확한 관리적 시사점(Managerial Insights), 엄밀한 실증·수리 분석을 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/omega",
@@ -1102,9 +1069,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Ad-hoc metaheuristics without theoretical guarantees",
-        "exact bounds",
-        "substantive managerial insight."
+        "Ad-hoc metaheuristics without theoretical guarantees, exact bounds, or substantive managerial insight"
       ],
       "review_style_notes": "수학적 정리·증명 수준, 정확 해법 또는 이론적 성능 보장, 현실 운영 통찰을 최상위 기준으로 심사합니다.",
       "author_guidelines_url": "https://pubsonline.informs.org/page/opre/submission-guidelines",
@@ -1135,8 +1100,8 @@
       },
       "desk_reject_triggers": [
         "Pure NLP prompting benchmarks",
-        "non-engineering transport policy opinion essays",
-        "or wet-lab biomedical studies unrelated to transportation engineering"
+        "Non-engineering transport policy opinion essays",
+        "Wet-lab biomedical studies unrelated to transportation engineering"
       ],
       "review_style_notes": "자율주행 인지·제어·V2X 통신의 공학적 정밀성, 실시간성, 안전성 검증과 IEEE 표준 수식·실험 엄밀성을 중시합니다.",
       "author_guidelines_url": "https://ieeexplore.ieee.org/xpl/RecentIssue.jsp?punumber=6979",
@@ -1167,8 +1132,8 @@
       },
       "desk_reject_triggers": [
         "Pure neural architecture papers",
-        "low-level vehicle control without policy analysis",
-        "or NLP/LLM benchmarks unrelated to transport systems and society"
+        "Low-level vehicle control without policy analysis",
+        "NLP/LLM benchmarks unrelated to transport systems and society"
       ],
       "review_style_notes": "교통 정책·요금·규제 효과, 이동 형평성, 대중교통·DRT 거버넌스 및 실무 의사결정 근거를 중점 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-a-policy-and-practice",
@@ -1199,8 +1164,8 @@
       },
       "desk_reject_triggers": [
         "Purely empirical surveys without methodological contribution",
-        "routine heuristic engineering without mathematical formulation",
-        "or general NLP/CV papers"
+        "Routine heuristic engineering without mathematical formulation",
+        "General NLP/CV papers"
       ],
       "review_style_notes": "교통류 수리 이론, 네트워크 균형·동적 통행배정, 엄밀한 수학적 정식화와 증명 및 정해법 기여를 최우선 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-b-methodological",
@@ -1231,8 +1196,8 @@
       },
       "desk_reject_triggers": [
         "Pure NLP or text-only LLM benchmarks unrelated to transportation",
-        "pure environmental policy without emerging transport technology",
-        "or non-mobility wet-lab biology"
+        "Pure environmental policy without emerging transport technology",
+        "Non-mobility wet-lab biology"
       ],
       "review_style_notes": "자율주행·ITS·모빌리티 신기술의 알고리즘 독창성, 교통 시뮬레이션·실데이터 검증, 연산 효율성을 집중 평가합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-c-emerging-technologies",
@@ -1263,9 +1228,7 @@
       },
       "desk_reject_triggers": [
         "Pure NLP or abstract machine learning papers without transport environmental analysis",
-        "or pure traffic control papers that do not measure emissions",
-        "energy",
-        "or environmental impact"
+        "Pure traffic control papers that do not measure emissions, energy, or environmental impact"
       ],
       "review_style_notes": "교통 부문 탄소·대기오염 감축 효과, 전기차 전환·충전 환경성, 전과정평가 및 친환경 정책 함의를 집중 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-d-transport-and-environment",
@@ -1296,10 +1259,8 @@
       },
       "desk_reject_triggers": [
         "Pure language model prompting",
-        "urban sociology surveys without logistics operations",
-        "or traffic signal control unrelated to freight",
-        "fleet routing",
-        "or supply chains"
+        "Urban sociology surveys without logistics operations",
+        "Traffic signal control unrelated to freight, fleet routing, or supply chains"
       ],
       "review_style_notes": "화물·차량 경로 수리 모형(MILP/VRP), 대규모 해법 알고리즘 성능, 물류 운영 경제성과 관리적 시사점을 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/transportation-research-part-e-logistics-and-transportation-review",
@@ -1330,8 +1291,7 @@
       },
       "desk_reject_triggers": [
         "Descriptive policy surveys",
-        "unbenchmarked black-box predictors without rigorous network",
-        "optimization methodology."
+        "Unbenchmarked black-box predictors without rigorous network or optimization methodology"
       ],
       "review_style_notes": "수리정식화·정확 해법(Branch-and-Price 등), 표준 인스턴스 계산 실험 및 교통·물류 운영 통찰을 엄격히 심사합니다.",
       "author_guidelines_url": "https://pubsonline.informs.org/page/trsc/submission-guidelines",
@@ -1362,8 +1322,7 @@
       },
       "desk_reject_triggers": [
         "Non-spatial ML models",
-        "purely descriptive GIS maps without methodological",
-        "urban-theoretic advancement."
+        "Purely descriptive GIS maps without methodological or urban-theoretic advancement"
       ],
       "review_style_notes": "공간자기상관·지리적 일반화 검증, 도시 데이터 편향 통제 및 GeoAI 방법론 기여를 중점 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/computers-environment-and-urban-systems/publish/guide-for-authors",
@@ -1393,9 +1352,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Generic urban planning essays lacking quantitative environmental mechanisms",
-        "measurements",
-        "uncertainty bounds."
+        "Generic urban planning essays lacking quantitative environmental mechanisms, measurements, or uncertainty bounds"
       ],
       "review_style_notes": "정량 환경 메커니즘 규명, 측정·QA/QC 엄밀성, 불확실성 분석 및 7,000단어 상당 분량 제한을 엄격히 적용합니다.",
       "author_guidelines_url": "https://publish.acs.org/publish/author_guidelines?coden=esthag",
@@ -1426,8 +1383,8 @@
       },
       "desk_reject_triggers": [
         "Pure language model architecture papers",
-        "abstract optimization benchmarks without sustainability or environmental metrics",
-        "or low-level signal control without emission/resource impact"
+        "Abstract optimization benchmarks without sustainability or environmental metrics",
+        "Low-level signal control without emission/resource impact"
       ],
       "review_style_notes": "전과정평가(LCA), 탄소·자원 감축 정량화, 순환경제 및 친환경 생산·공급망 전환의 실증적 기여를 중점 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/journal-of-cleaner-production",
@@ -1457,9 +1414,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Superficial literature summaries without PRISMA/systematic methodology",
-        "quantitative synthesis",
-        "critical research gaps."
+        "Superficial literature summaries without PRISMA/systematic methodology, quantitative synthesis, or critical research gaps"
       ],
       "review_style_notes": "체계적 문헌고찰 프로토콜, 정량 메타비교 및 탈탄소·에너지 전환 정책·기술 통합 통찰을 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/renewable-and-sustainable-energy-reviews/publish/guide-for-authors",
@@ -1490,8 +1445,8 @@
       },
       "desk_reject_triggers": [
         "Abstract NLP benchmarks",
-        "pure theoretical math without urban sustainability relevance",
-        "or isolated vehicle control papers disconnected from city-scale sustainability or resilience"
+        "Pure theoretical math without urban sustainability relevance",
+        "Isolated vehicle control papers disconnected from city-scale sustainability or resilience"
       ],
       "review_style_notes": "도시 규모 탈탄소화, 기후 회복탄력성, 스마트시티 에너지·모빌리티 통합 계획과 실증적 도시 정책 가치를 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/sustainable-cities-and-society",
@@ -1521,9 +1476,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Routine local monitoring datasets lacking mechanistic insight",
-        "transferable methodology",
-        "statistical validation."
+        "Routine local monitoring datasets lacking mechanistic insight, transferable methodology, or statistical validation"
       ],
       "review_style_notes": "수질·수문 메커니즘 규명, 대조군·재현 실험 설계 및 현장 적용 가능성을 최우선으로 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/water-research/publish/guide-for-authors",
@@ -1554,8 +1507,8 @@
       },
       "desk_reject_triggers": [
         "Pure NLP or text reasoning papers",
-        "pure traffic intersection control without energy modeling",
-        "or social surveys lacking quantitative energy system analysis"
+        "Pure traffic intersection control without energy modeling",
+        "Social surveys lacking quantitative energy system analysis"
       ],
       "review_style_notes": "전력·열 에너지 시스템 효율, 재생에너지·전기차 V2G 통합 최적화, 기술경제성(TEA) 검증을 집중 평가합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/applied-energy",
@@ -1585,9 +1538,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Empirical RL controllers lacking Lyapunov stability",
-        "recursive feasibility",
-        "formal robustness proofs."
+        "Empirical RL controllers lacking Lyapunov stability, recursive feasibility, or formal robustness proofs"
       ],
       "review_style_notes": "안정성·수렴성·강인성에 대한 완전한 수학적 증명과 가정의 현실 타당성을 최우선으로 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/automatica/publish/guide-for-authors",
@@ -1618,8 +1569,7 @@
       },
       "desk_reject_triggers": [
         "Purely descriptive national statistics",
-        "black-box load forecasts lacking thermodynamic",
-        "energy-system modeling depth."
+        "Black-box load forecasts lacking thermodynamic or energy-system modeling depth"
       ],
       "review_style_notes": "물리·열역학 정합성, 기술경제성(LCOE/NPV) 및 시나리오 민감도 분석을 엄격히 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/energy/publish/guide-for-authors",
@@ -1649,9 +1599,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Generic ML papers without industrial constraints",
-        "real-time latency validation",
-        "physical/industrial testbed data."
+        "Generic ML papers without industrial constraints, real-time latency validation, or physical/industrial testbed data"
       ],
       "review_style_notes": "산업 현장 데이터·테스트베드 실증, 실시간 지연·신뢰성 분석 및 공학적 적용성을 중시합니다.",
       "author_guidelines_url": "https://www.ieee-ies.org/pubs/transactions-on-industrial-informatics",
@@ -1681,9 +1629,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Simplified DC-only toy networks lacking AC power-flow feasibility",
-        "IEEE test-bus validation",
-        "scalability checks."
+        "Simplified DC-only toy networks lacking AC power-flow feasibility, IEEE test-bus validation, or scalability checks"
       ],
       "review_style_notes": "AC 조류·계통 제약 충족, IEEE 표준 계통(39/118-bus 등) 검증 및 계산 확장성을 중점 심사합니다.",
       "author_guidelines_url": "https://ieee-pes.org/publications/transactions-on-power-systems/",
@@ -1714,8 +1660,8 @@
       },
       "desk_reject_triggers": [
         "General NLP or computer vision benchmarks",
-        "urban sociology surveys without power system modeling",
-        "or standalone vehicle routing ignoring electrical grid constraints"
+        "Urban sociology surveys without power system modeling",
+        "Standalone vehicle routing ignoring electrical grid constraints"
       ],
       "review_style_notes": "배전망 조류·전압 제약 반영, 마이크로그리드·V2G 제어 안정성, 전력계통 표준 테스트 피더 실증을 중점 평가합니다.",
       "author_guidelines_url": "https://ieeexplore.ieee.org/xpl/RecentIssue.jsp?punumber=5165411",
@@ -1746,7 +1692,7 @@
       },
       "desk_reject_triggers": [
         "Patient-level data leakage in train/test splits",
-        "unvalidated black-box classifiers lacking clinical baselines."
+        "Unvalidated black-box classifiers lacking clinical baselines"
       ],
       "review_style_notes": "환자 단위 분할(Data Leakage 방지), 생체신호·의료영상 방법론 엄밀성 및 임상 해석 가능성을 심사합니다.",
       "author_guidelines_url": "https://www.embs.org/jbhi/",
@@ -1776,8 +1722,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Generic computer science models tested on synthetic health tables without EHR workflow",
-        "informatics grounding."
+        "Generic computer science models tested on synthetic health tables without EHR workflow or informatics grounding"
       ],
       "review_style_notes": "EHR 데이터 누수 방지, 임상 정보학 기여도, 인간공학적 수용성과 엄격한 4,000단어 내외 분량 준수를 중시합니다.",
       "author_guidelines_url": "https://academic.oup.com/jamia/pages/General_Instructions",
@@ -1807,9 +1752,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Single-center retrospective models lacking external cohort validation",
-        "calibration",
-        "clinical utility"
+        "Single-center retrospective models lacking external cohort validation, calibration, clinical utility, or equity/bias audits"
       ],
       "review_style_notes": "외부 코호트 검증, 보정(Calibration)·임상 유용성(DCA), 하위집단 공정성 및 TRIPOD-AI 보고 지침 준수를 엄격히 심사합니다.",
       "author_guidelines_url": "https://www.thelancet.com/journals/landig/home",
@@ -1839,9 +1782,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Purely algorithmic benchmarks without clinical framing",
-        "ethics/IRB documentation",
-        "clinically meaningful endpoints."
+        "Purely algorithmic benchmarks without clinical framing, ethics/IRB documentation, or clinically meaningful endpoints"
       ],
       "review_style_notes": "임상 타당성, 윤리·IRB·데이터 프라이버시 준수, 외부 검증 및 임상 워크플로우 적용 가능성을 평가합니다.",
       "author_guidelines_url": "https://www.nature.com/npjdigitalmed/submission-guidelines",
@@ -1871,9 +1812,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Purely technical power-engineering papers without explicit regulatory",
-        "economic",
-        "actionable policy evaluation."
+        "Purely technical power-engineering papers without explicit regulatory, economic, or actionable policy evaluation"
       ],
       "review_style_notes": "정책 실행 가능성, 경제·형평성 효과 정량 평가 및 명확한 정책 제언(Policy Implications) 섹션을 요구합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/energy-policy/publish/guide-for-authors",
@@ -1903,8 +1842,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Correlational survey studies without identification rigor",
-        "novel economic/IS theoretical framing."
+        "Correlational survey studies without identification rigor or novel economic/IS theoretical framing"
       ],
       "review_style_notes": "계량경제 인과추론 강건성 검정, 분석적 게임·시장 모형 및 디지털 경제 통찰을 중점 평가합니다.",
       "author_guidelines_url": "https://pubsonline.informs.org/page/isre/submission-guidelines",
@@ -1934,9 +1872,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Pure algorithm papers lacking theoretical mechanism",
-        "econometric identification",
-        "organizational/behavioral relevance."
+        "Pure algorithm papers lacking theoretical mechanism, econometric identification, or organizational/behavioral relevance"
       ],
       "review_style_notes": "이론적 기여, 내생성 통제와 인과식별 전략(DiD/IV/실험) 및 조직·사회적 함의를 최상위 기준으로 심사합니다.",
       "author_guidelines_url": "https://misq.umn.edu/instructions",
@@ -1966,9 +1902,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Purely descriptive country reports lacking theoretical framing",
-        "identification rigor",
-        "generalizable policy insights."
+        "Purely descriptive country reports lacking theoretical framing, identification rigor, or generalizable policy insights"
       ],
       "review_style_notes": "혁신 이론 정합성, 장기 패널·특허 데이터 인과식별 및 국제 비교 가능한 정책 함의를 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/research-policy/publish/guide-for-authors",
@@ -1998,9 +1932,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Black-box crash prediction ignoring unobserved heterogeneity",
-        "reporting bias",
-        "actionable safety countermeasures."
+        "Black-box crash prediction ignoring unobserved heterogeneity, reporting bias, or actionable safety countermeasures"
       ],
       "review_style_notes": "미관측 이질성·표본 편향 통제, 인적요인·대리안전지표(SSM) 타당성 및 구체적 사고 예방 효과를 심사합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/accident-analysis-and-prevention/publish/guide-for-authors",
@@ -2031,7 +1963,7 @@
       },
       "desk_reject_triggers": [
         "Deterministic models ignoring failure uncertainty",
-        "generic fault classifiers without reliability/risk quantification."
+        "Generic fault classifiers without reliability/risk quantification"
       ],
       "review_style_notes": "확률적 리스크·불확실성 정량화, 고장·회복탄력성 모형 타당성 및 안전 핵심 시스템 실증을 중시합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/reliability-engineering-and-system-safety/publish/guide-for-authors",
@@ -2061,9 +1993,7 @@
         "reproducibility": 0.15
       },
       "desk_reject_triggers": [
-        "Narrow mechanical component tests lacking human",
-        "organizational",
-        "systemic safety relevance."
+        "Narrow mechanical component tests lacking human, organizational, or systemic safety relevance"
       ],
       "review_style_notes": "사회기술적 안전 체계 분석, 정량·정성 근거의 삼각검증 및 현장 안전관리 적용성을 중점 평가합니다.",
       "author_guidelines_url": "https://www.sciencedirect.com/journal/safety-science/publish/guide-for-authors",

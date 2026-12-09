@@ -1407,6 +1407,115 @@ pre.trace-pre {
 .deep-output table.md-table th, .deep-output table.md-table td { border: 1px solid var(--border); padding: 7px 9px; }
 .deep-output table.md-table th { background: var(--surface-subtle); color: var(--ink); font-weight: 500; }
 
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 12.8px;
+  font-family: var(--sans);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+/* Revision Comparison & Rebuttal Verification */
+.revision-head {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rev-issue-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 860px) {
+  .rev-issue-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rev-issue-col {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.rev-issue-col.col-resolved {
+  border-top: 2px solid var(--ok);
+}
+
+.rev-issue-col.col-persisting {
+  border-top: 2px solid var(--warn);
+}
+
+.rev-issue-col.col-new {
+  border-top: 2px solid var(--err);
+}
+
+.rev-issue-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rev-issue-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.rev-issue-list li {
+  margin-bottom: 4px;
+}
+
+.rev-textarea-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 820px) {
+  .rev-textarea-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rev-textarea-grid .field + .field {
+  margin-top: 0;
+}
+
+.rev-verify-actions {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .spinner {
   display: inline-block;
   width: 11px;

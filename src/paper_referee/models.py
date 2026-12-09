@@ -17,6 +17,18 @@ TableAuditIssueType = Literal[
     "impossible_significance",
     "text_table_mismatch",
 ]
+ComplianceIssueType = Literal[
+    "pdf_metadata_leak",
+    "non_anonymous_url",
+    "author_block_leak",
+    "acknowledgment_or_grant_leak",
+    "self_citation_phrasing",
+    "undefined_citation_key",
+    "uncited_bib_entry",
+    "broken_latex_ref",
+    "duplicate_latex_label",
+    "duplicate_bib_entry",
+]
 
 DEFAULT_CRITERIA_WEIGHTS: dict[str, float] = {
     "novelty": 0.25,
@@ -172,12 +184,16 @@ def probs_to_score_and_confidence(probs: Sequence[float]) -> tuple[float, float]
     if len(probs) != 4:
         raise ValueError(f"Expected exactly 4 class probabilities, got {len(probs)}.")
 
-    clamped = [max(0.0, float(v)) for v in probs]
-    total = sum(clamped)
-    if total <= 0.0 or not math.isfinite(total):
+    floats = [float(v) for v in probs]
+    if any(not math.isfinite(v) for v in floats):
         norm = [0.25, 0.25, 0.25, 0.25]
     else:
-        norm = [v / total for v in clamped]
+        clamped = [max(0.0, v) for v in floats]
+        total = sum(clamped)
+        if total <= 0.0 or not math.isfinite(total):
+            norm = [0.25, 0.25, 0.25, 0.25]
+        else:
+            norm = [v / total for v in clamped]
 
     expected_0_3 = sum(k * p for k, p in enumerate(norm))
     score_100 = (100.0 / 3.0) * expected_0_3
@@ -387,6 +403,34 @@ class TableAuditReport(BaseModel):
     warnings_en: list[str] = Field(default_factory=list)
 
 
+class ComplianceIssue(BaseModel):
+    """Single deterministic double-blind anonymity or LaTeX/BibTeX cross-reference diagnostic."""
+
+    issue_type: ComplianceIssueType
+    category: Literal["anonymity", "crossref"]
+    severity: Literal["warning", "error"] = "warning"
+    target: str = ""
+    detail_ko: str
+    detail_en: str
+
+
+class ComplianceAuditReport(BaseModel):
+    """Aggregated double-blind anonymity and LaTeX/BibTeX cross-reference integrity audit report."""
+
+    double_blind_checked: bool = True
+    issue_count: int = 0
+    anonymity_issue_count: int = 0
+    crossref_issue_count: int = 0
+    undefined_cite_keys: list[str] = Field(default_factory=list)
+    uncited_bib_keys: list[str] = Field(default_factory=list)
+    broken_ref_labels: list[str] = Field(default_factory=list)
+    duplicate_labels: list[str] = Field(default_factory=list)
+    duplicate_bib_pairs: list[tuple[str, str]] = Field(default_factory=list)
+    issues: list[ComplianceIssue] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    warnings_en: list[str] = Field(default_factory=list)
+
+
 class ManuscriptBundle(BaseModel):
     """Normalized manuscript representation loaded from PDF, LaTeX, Markdown, or arXiv."""
 
@@ -405,6 +449,12 @@ class ManuscriptBundle(BaseModel):
     citations: list[CitationEntry] = Field(default_factory=list)
     latex_labels: list[str] = Field(default_factory=list)
     latex_refs: list[str] = Field(default_factory=list)
+    pdf_metadata: dict[str, str] = Field(default_factory=dict)
+    latex_cite_keys: list[str] = Field(default_factory=list)
+    latex_has_nocite_star: bool = False
+    latex_duplicate_labels: list[str] = Field(default_factory=list)
+    latex_author_raw: str = ""
+    latex_docclass_opts: str = ""
 
 
 class HarnessReport(BaseModel):
@@ -430,7 +480,74 @@ class HarnessReport(BaseModel):
     external_url_status: dict[str, str] = Field(default_factory=dict)
     citation_audit: CitationAuditReport = Field(default_factory=CitationAuditReport)
     table_audit: TableAuditReport = Field(default_factory=TableAuditReport)
+    compliance_audit: ComplianceAuditReport = Field(default_factory=ComplianceAuditReport)
     warnings: list[str] = Field(default_factory=list)
+
+
+class SectionRevisionDelta(BaseModel):
+    """Per-section word count and textual change ratio delta between v1 and v2 manuscripts."""
+
+    section: str
+    words_before: int = 0
+    words_after: int = 0
+    word_delta: int = 0
+    change_ratio: float = 0.0
+
+
+class ScoreItemDelta(BaseModel):
+    """Before/after Stage 1 score delta for a single reviewer persona or manuscript part."""
+
+    key: str
+    label: str
+    label_en: str = ""
+    score_before: float = 0.0
+    score_after: float = 0.0
+    score_delta: float = 0.0
+
+
+class RevisionDiffReport(BaseModel):
+    """Deterministic v1 vs v2 manuscript revision delta, issue resolution, and optional Stage 1 score shift."""
+
+    venue_key: str
+    venue_name: str
+    base_title: str
+    revised_title: str
+    base_filename: str = ""
+    revised_filename: str = ""
+    abstract_words_before: int = 0
+    abstract_words_after: int = 0
+    abstract_word_delta: int = 0
+    body_words_before: int = 0
+    body_words_after: int = 0
+    body_word_delta: int = 0
+    word_status_before: str = "적정 범위"
+    word_status_after: str = "적정 범위"
+    overall_change_ratio: float = 0.0
+    section_deltas: list[SectionRevisionDelta] = Field(default_factory=list)
+    resolved_issues: list[str] = Field(default_factory=list)
+    resolved_issues_en: list[str] = Field(default_factory=list)
+    persisting_issues: list[str] = Field(default_factory=list)
+    persisting_issues_en: list[str] = Field(default_factory=list)
+    new_issues: list[str] = Field(default_factory=list)
+    new_issues_en: list[str] = Field(default_factory=list)
+    added_citations: list[str] = Field(default_factory=list)
+    removed_citations: list[str] = Field(default_factory=list)
+    upgraded_citations: list[str] = Field(default_factory=list)
+    has_stage1_delta: bool = False
+    overall_score_before: Optional[float] = None
+    overall_score_after: Optional[float] = None
+    overall_score_delta: Optional[float] = None
+    desk_pass_before: Optional[float] = None
+    desk_pass_after: Optional[float] = None
+    desk_pass_delta: Optional[float] = None
+    verdict_before: str = ""
+    verdict_after: str = ""
+    verdict_before_ko: str = ""
+    verdict_after_ko: str = ""
+    reviewer_deltas: list[ScoreItemDelta] = Field(default_factory=list)
+    part_deltas: list[ScoreItemDelta] = Field(default_factory=list)
+    base_harness: HarnessReport
+    revised_harness: HarnessReport
 
 
 class RelatedPaper(BaseModel):

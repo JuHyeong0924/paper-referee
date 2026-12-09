@@ -1,4 +1,4 @@
-"""Command-line interface for Paper Referee (`serve`, `audit`, `upgrade-bib`, `add-venue`, `review`)."""
+"""Command-line interface for Paper Referee (`serve`, `audit`, `upgrade-bib`, `add-venue`, `review`, `compare`)."""
 
 from __future__ import annotations
 
@@ -13,14 +13,27 @@ from .exporter import (
     _WORD_STATUS_EN,
     export_review_markdown,
     format_citation_audit_markdown,
+    format_compliance_audit_markdown,
     format_harness_warnings_en,
+    format_revision_diff_markdown,
     format_table_audit_markdown,
 )
 from .harness import inspect_manuscript_harness, load_manuscript
 from .models import ProviderConfig
 from .providers import PROVIDER_CATALOG
+from .revision import compare_manuscript_revisions, stream_rebuttal_verification
 from .venues import VenueRegistry, synthesize_custom_venue
 from .workflow import run_stage1_screening, stream_stage2_review
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid int value: {value!r}") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be >= 0")
+    return parsed
 
 
 def _build_provider_config(args: argparse.Namespace) -> ProviderConfig:
@@ -63,11 +76,14 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         check_urls=not args.no_urls,
         check_citations=not args.no_citations,
         check_tables=not args.no_tables,
+        check_compliance=not args.no_compliance,
+        double_blind=not args.single_blind,
         max_citations=args.max_citations,
     )
 
     ca = report.citation_audit
     ta = report.table_audit
+    comp = report.compliance_audit
     is_en = str(args.lang or "").strip().lower().startswith("en")
     wc_status = _WORD_STATUS_EN.get(report.word_count_status, report.word_count_status) if is_en else report.word_count_status
     display_warnings = format_harness_warnings_en(report) if is_en else list(report.warnings)
@@ -90,6 +106,11 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         (
             f"Table Audit: parsed={ta.tables_parsed}, audited={ta.tables_audited}, "
             f"issues={ta.issue_count} (format_limited={ta.format_limited})"
+        ),
+        (
+            f"Compliance Audit: double_blind={comp.double_blind_checked}, "
+            f"issues={comp.issue_count} (anonymity={comp.anonymity_issue_count}, "
+            f"crossref={comp.crossref_issue_count})"
         ),
         f"Warnings: {len(display_warnings)}",
     ]
@@ -117,14 +138,21 @@ def _cmd_audit(args: argparse.Namespace) -> int:
                 encoding="utf-8",
             )
         else:
-            md_content = "\n\n".join(
+            sections = [
+                f"# Manuscript Harness & Citation Audit ({venue.name})",
+                "\n".join(f"- {ln}" for ln in summary_lines if not ln.startswith("  -")),
+            ]
+            if display_warnings:
+                warn_heading = "## Warnings" if is_en else "## 경고"
+                sections.append("\n".join([warn_heading, *(f"- {w}" for w in display_warnings)]))
+            sections.extend(
                 [
-                    f"# Manuscript Harness & Citation Audit ({venue.name})",
-                    "\n".join(f"- {ln}" for ln in summary_lines if not ln.startswith("  -")),
                     format_citation_audit_markdown(ca, lang=args.lang),
                     format_table_audit_markdown(ta, lang=args.lang),
+                    format_compliance_audit_markdown(comp, lang=args.lang),
                 ]
             )
+            md_content = "\n\n".join(sections)
             out_path.write_text(md_content + "\n", encoding="utf-8")
         print(f"Saved audit report to {out_path}")
     return 0
@@ -221,6 +249,9 @@ def _cmd_review(args: argparse.Namespace) -> int:
         registry,
         check_urls=not args.no_urls,
         check_citations=not args.no_citations,
+        check_tables=not args.no_tables,
+        check_compliance=not args.no_compliance,
+        double_blind=not args.single_blind,
         max_citations=args.max_citations,
     )
     print(
@@ -265,6 +296,117 @@ def _cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_text_or_file(val: str | None) -> str:
+    if not val:
+        return ""
+    candidate = Path(val)
+    if candidate.is_file():
+        return candidate.read_text(encoding="utf-8", errors="replace")
+    return val
+
+
+def _cmd_compare(args: argparse.Namespace) -> int:
+    registry = VenueRegistry(custom_store_path=args.custom_store)
+    venue = registry.get_venue(args.venue)
+
+    base_bundle = load_manuscript(path=args.v1, bibtex_path=args.v1_bib)
+    revised_bundle = load_manuscript(path=args.v2, bibtex_path=args.v2_bib)
+
+    base_stage1 = None
+    revised_stage1 = None
+    if args.with_stage1:
+        cfg = _build_provider_config(args)
+        base_stage1 = run_stage1_screening(
+            base_bundle,
+            args.venue,
+            cfg,
+            registry,
+            check_urls=not args.no_urls,
+            check_citations=not args.no_citations,
+            check_tables=not args.no_tables,
+            check_compliance=not args.no_compliance,
+            double_blind=not args.single_blind,
+            max_citations=args.max_citations,
+        )
+        revised_stage1 = run_stage1_screening(
+            revised_bundle,
+            args.venue,
+            cfg,
+            registry,
+            check_urls=not args.no_urls,
+            check_citations=not args.no_citations,
+            check_tables=not args.no_tables,
+            check_compliance=not args.no_compliance,
+            double_blind=not args.single_blind,
+            max_citations=args.max_citations,
+        )
+
+    diff = compare_manuscript_revisions(
+        base_bundle,
+        revised_bundle,
+        venue,
+        base_stage1=base_stage1,
+        revised_stage1=revised_stage1,
+        check_urls=not args.no_urls,
+        check_citations=not args.no_citations,
+        check_tables=not args.no_tables,
+        check_compliance=not args.no_compliance,
+        double_blind=not args.single_blind,
+        max_citations=args.max_citations,
+    )
+
+    comments_text = _read_text_or_file(args.comments).strip()
+    rebuttal_text = _read_text_or_file(args.rebuttal).strip()
+    verification_md = ""
+    if comments_text:
+        cfg = _build_provider_config(args)
+        chunks = list(
+            stream_rebuttal_verification(
+                base_bundle,
+                revised_bundle,
+                diff,
+                reviewer_comments=comments_text,
+                author_rebuttal=rebuttal_text,
+                venue_key=args.venue,
+                config=cfg,
+                registry=registry,
+                lang=args.lang,
+            )
+        )
+        verification_md = "".join(chunks).strip()
+
+    print(
+        f"Revision Compare ({venue.name}): "
+        f"Abstract {diff.abstract_words_before}->{diff.abstract_words_after} ({diff.abstract_word_delta:+d}) | "
+        f"Body {diff.body_words_before}->{diff.body_words_after} ({diff.body_word_delta:+d}) | "
+        f"Change {diff.overall_change_ratio:.1%} | "
+        f"Issues resolved={len(diff.resolved_issues)}, persisting={len(diff.persisting_issues)}, new={len(diff.new_issues)} | "
+        f"Citations +{len(diff.added_citations)}/-{len(diff.removed_citations)}/upgraded={len(diff.upgraded_citations)}"
+    )
+    if diff.has_stage1_delta and diff.overall_score_delta is not None:
+        print(
+            f"Stage 1 Delta: Score {diff.overall_score_before}->{diff.overall_score_after} "
+            f"({diff.overall_score_delta:+.1f}) | Verdict {diff.verdict_before} -> {diff.verdict_after}"
+        )
+
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if out_path.suffix.lower() == ".json":
+            payload = {
+                "diff": diff.model_dump(),
+                "verification_markdown": verification_md,
+            }
+            out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        else:
+            md = format_revision_diff_markdown(diff, verification_markdown=verification_md or None, lang=args.lang)
+            out_path.write_text(md, encoding="utf-8")
+        print(f"Saved revision comparison report to {out_path}")
+    elif verification_md:
+        print("\n" + verification_md)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="paper-referee",
@@ -289,7 +431,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--no-urls", action="store_true", help="Skip external URL reachability checks.")
     p_audit.add_argument("--no-citations", action="store_true", help="Skip OpenAlex/CrossRef citation checks.")
     p_audit.add_argument("--no-tables", action="store_true", help="Skip deterministic table & statistical audit.")
-    p_audit.add_argument("--max-citations", type=int, default=35)
+    p_audit.add_argument("--no-compliance", action="store_true", help="Skip anonymity & LaTeX/BibTeX compliance audit.")
+    p_audit.add_argument("--single-blind", action="store_true", help="Skip double-blind anonymity checks (cross-ref only).")
+    p_audit.add_argument("--max-citations", type=non_negative_int, default=35)
     p_audit.add_argument(
         "--upgrade-bib",
         default=None,
@@ -311,7 +455,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_up.add_argument("bib_path", help="Path to input BibTeX (.bib) file.")
     p_up.add_argument("--out", default=None, help="Optional output .bib path (prints to stdout if omitted).")
-    p_up.add_argument("--max-citations", type=int, default=100)
+    p_up.add_argument("--max-citations", type=non_negative_int, default=100)
     p_up.add_argument("--json", default=None, help="Optional path to save upgrade diffs and audit JSON.")
     p_up.set_defaults(func=_cmd_upgrade_bib)
 
@@ -346,7 +490,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev.add_argument("--skip-stage2", action="store_true")
     p_rev.add_argument("--no-urls", action="store_true")
     p_rev.add_argument("--no-citations", action="store_true")
-    p_rev.add_argument("--max-citations", type=int, default=35)
+    p_rev.add_argument("--no-tables", action="store_true", help="Skip deterministic table & statistical audit.")
+    p_rev.add_argument("--no-compliance", action="store_true")
+    p_rev.add_argument("--single-blind", action="store_true")
+    p_rev.add_argument("--max-citations", type=non_negative_int, default=35)
     p_rev.add_argument(
         "--lang",
         choices=("en", "ko"),
@@ -355,6 +502,40 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_rev.add_argument("--out", help="Output Markdown path.")
     p_rev.set_defaults(func=_cmd_review)
+
+    # compare
+    p_cmp = sub.add_parser(
+        "compare",
+        help="Compare v1 vs v2 manuscripts deterministically and optionally verify rebuttal fulfillment.",
+    )
+    p_cmp.add_argument("v1", help="Path to base (v1) manuscript (.pdf, .tex, or .md).")
+    p_cmp.add_argument("v2", help="Path to revised (v2) manuscript (.pdf, .tex, or .md).")
+    p_cmp.add_argument("--v1-bib", default=None, help="Optional BibTeX (.bib) path for v1.")
+    p_cmp.add_argument("--v2-bib", default=None, help="Optional BibTeX (.bib) path for v2.")
+    p_cmp.add_argument("--venue", default="neurips_icml", help="Target venue key.")
+    p_cmp.add_argument("--custom-store", default=None, help="Optional custom venues JSON store path.")
+    p_cmp.add_argument("--single-blind", action="store_true", help="Skip double-blind anonymity checks.")
+    p_cmp.add_argument("--no-urls", action="store_true", help="Skip external URL reachability checks.")
+    p_cmp.add_argument("--no-citations", action="store_true", help="Skip OpenAlex/CrossRef citation checks.")
+    p_cmp.add_argument("--no-tables", action="store_true", help="Skip deterministic table & statistical audit.")
+    p_cmp.add_argument("--no-compliance", action="store_true", help="Skip compliance & cross-reference audit.")
+    p_cmp.add_argument("--max-citations", type=non_negative_int, default=35)
+    p_cmp.add_argument("--with-stage1", action="store_true", help="Run Stage 1 screening on both v1 and v2 to compute score deltas.")
+    p_cmp.add_argument("--comments", default=None, help="Reviewer comments text or file path for rebuttal fulfillment audit.")
+    p_cmp.add_argument("--rebuttal", default=None, help="Optional author rebuttal text or file path.")
+    p_cmp.add_argument("--provider", choices=tuple(PROVIDER_CATALOG.keys()), default="gemini")
+    p_cmp.add_argument("--stage1-model", default=None)
+    p_cmp.add_argument("--stage2-model", default=None)
+    p_cmp.add_argument("--api-key", default=None)
+    p_cmp.add_argument("--base-url", default=None)
+    p_cmp.add_argument(
+        "--lang",
+        choices=("en", "ko"),
+        default="ko",
+        help="Output language for Markdown export and rebuttal verification (en or ko).",
+    )
+    p_cmp.add_argument("--out", default=None, help="Optional output path (.md or .json).")
+    p_cmp.set_defaults(func=_cmd_compare)
 
     return parser
 

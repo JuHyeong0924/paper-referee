@@ -10,6 +10,13 @@ from pydantic import BaseModel, Field, field_validator
 ProviderType = Literal["gemini", "openai", "anthropic", "openai_compatible"]
 ManuscriptSourceType = Literal["pdf", "latex", "markdown", "arxiv"]
 CitationAuditStatus = Literal["verified", "retracted", "metadata_mismatch", "unverified"]
+TableAuditIssueType = Literal[
+    "bold_mismatch",
+    "underline_mismatch",
+    "missing_dispersion",
+    "impossible_significance",
+    "text_table_mismatch",
+]
 
 DEFAULT_CRITERIA_WEIGHTS: dict[str, float] = {
     "novelty": 0.25,
@@ -276,6 +283,37 @@ class CitationEntry(BaseModel):
     source: Literal["bibtex", "text", "latex"] = "text"
 
 
+class PublishedUpgradeMatch(BaseModel):
+    """Confirmed peer-reviewed published counterpart for an arXiv/preprint citation."""
+
+    published_doi: str
+    published_title: str = ""
+    published_venue: str = ""
+    published_year: Optional[int] = None
+    entry_type: Literal["article", "inproceedings"] = "article"
+    volume: str = ""
+    issue: str = ""
+    pages: str = ""
+    publisher: str = ""
+    title_similarity: float = 0.0
+    author_overlap: float = 0.0
+    source: str = ""
+
+
+class BibtexUpgradeDiff(BaseModel):
+    """Before/after diff for a single BibTeX entry upgraded from preprint to published version."""
+
+    key: str
+    old_entry_type: str
+    new_entry_type: str
+    arxiv_id: str = ""
+    published_doi: str
+    published_venue: str
+    published_year: Optional[int] = None
+    before_bib: str
+    after_bib: str
+
+
 class CitationAuditItem(BaseModel):
     """Verification outcome for a single extracted citation against OpenAlex and CrossRef."""
 
@@ -288,6 +326,7 @@ class CitationAuditItem(BaseModel):
     title_similarity: float = 0.0
     is_retracted: bool = False
     reason: str = ""
+    published_upgrade: Optional[PublishedUpgradeMatch] = None
 
 
 class CitationAuditReport(BaseModel):
@@ -300,8 +339,52 @@ class CitationAuditReport(BaseModel):
     metadata_mismatch_count: int = 0
     unverified_count: int = 0
     skipped_count: int = 0
+    upgradable_count: int = 0
     items: list[CitationAuditItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    warnings_en: list[str] = Field(default_factory=list)
+
+
+class TableAuditIssue(BaseModel):
+    """Single deterministic table or statistical consistency diagnostic."""
+
+    table_id: str
+    issue_type: TableAuditIssueType
+    severity: Literal["warning", "error"] = "warning"
+    column: str = ""
+    row: str = ""
+    detail_ko: str
+    detail_en: str
+
+
+class TableAuditSummary(BaseModel):
+    """Compact structural summary of a single parsed manuscript table."""
+
+    table_id: str
+    caption: str = ""
+    row_count: int = 0
+    col_count: int = 0
+    numeric_cols: list[str] = Field(default_factory=list)
+    has_dispersion: bool = False
+
+
+class TableAuditReport(BaseModel):
+    """Aggregated deterministic manuscript table and statistical consistency audit report."""
+
+    source_type: str = "pdf"
+    format_limited: bool = False
+    tables_parsed: int = 0
+    tables_audited: int = 0
+    issue_count: int = 0
+    bold_mismatch_count: int = 0
+    underline_mismatch_count: int = 0
+    missing_dispersion_count: int = 0
+    impossible_significance_count: int = 0
+    text_table_mismatch_count: int = 0
+    tables: list[TableAuditSummary] = Field(default_factory=list)
+    issues: list[TableAuditIssue] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    warnings_en: list[str] = Field(default_factory=list)
 
 
 class ManuscriptBundle(BaseModel):
@@ -346,6 +429,7 @@ class HarnessReport(BaseModel):
     external_urls: list[str] = Field(default_factory=list)
     external_url_status: dict[str, str] = Field(default_factory=dict)
     citation_audit: CitationAuditReport = Field(default_factory=CitationAuditReport)
+    table_audit: TableAuditReport = Field(default_factory=TableAuditReport)
     warnings: list[str] = Field(default_factory=list)
 
 

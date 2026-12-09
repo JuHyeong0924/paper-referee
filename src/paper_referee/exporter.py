@@ -8,12 +8,14 @@ from .models import (
     CATEGORY_LABELS_EN,
     CitationAuditReport,
     DOMAIN_LABELS_EN,
+    HarnessReport,
     ManuscriptBundle,
     PART_LABELS_EN,
     PERSONA_PROFILE_LABELS_EN,
     STAGE2_ACTION_MODES,
     STAGE2_ACTION_MODES_EN,
     Stage1Report,
+    TableAuditReport,
     VERDICT_SHORT_EN,
     VenueSpec,
 )
@@ -48,6 +50,46 @@ def _english_reviewer_focus(persona_id: str, raw_focus: str) -> str:
     return _PERSONA_FOCUS_EN.get(persona_id, "Specialist Peer Evaluation")
 
 
+def format_harness_warnings_en(h: HarnessReport) -> list[str]:
+    """Return strictly Hangul-free English harness, citation, and table audit warnings."""
+    min_w, max_w = h.recommended_word_range
+    en_warnings: list[str] = []
+    if h.abstract_exceeded:
+        en_warnings.append(
+            f"Abstract Length Warning: {h.abstract_word_count:,} words exceeds limit ({h.abstract_max_words:,})."
+        )
+    if max_w > 0 and h.body_word_count > max_w:
+        en_warnings.append(
+            f"Body Length Warning: {h.body_word_count:,} words exceeds recommended upper bound ({max_w:,})."
+        )
+    elif min_w > 0 and h.body_word_count < int(min_w * 0.5):
+        en_warnings.append(
+            f"Body Length Warning: {h.body_word_count:,} words is below half of recommended minimum ({min_w:,})."
+        )
+    for lbl in h.unreferenced_labels:
+        en_warnings.append(f"Unreferenced LaTeX Label Warning: \\label{{{lbl}}} is not referenced in the body.")
+    for u, st in h.external_url_status.items():
+        if "정상" not in st and "200" not in st:
+            st_en = (
+                st.replace("(접속 정상)", "(OK)")
+                .replace("(접속 불가)", "(Unreachable)")
+                .replace("연결 실패", "Connection failed")
+                .replace("확인 불가", "Unknown")
+            )
+            if not _HAS_HANGUL_RE.search(st_en):
+                en_warnings.append(f"External URL Warning: {u} status is {st_en}.")
+    for w in h.citation_audit.warnings_en:
+        if not _HAS_HANGUL_RE.search(w) and w not in en_warnings:
+            en_warnings.append(w)
+    for w in h.table_audit.warnings_en:
+        if not _HAS_HANGUL_RE.search(w) and w not in en_warnings:
+            en_warnings.append(w)
+    for w in h.warnings:
+        if not _HAS_HANGUL_RE.search(w) and w not in en_warnings:
+            en_warnings.append(w)
+    return en_warnings
+
+
 def format_citation_audit_markdown(audit: CitationAuditReport, *, lang: str = "ko") -> str:
     """Format Citation & Retraction Audit results as a structured Markdown summary and table."""
     is_en = str(lang or "").strip().lower().startswith("en")
@@ -58,7 +100,7 @@ def format_citation_audit_markdown(audit: CitationAuditReport, *, lang: str = "k
             f"- **Summary.** Extracted `{audit.total_extracted}` · Checked `{audit.total_checked}` "
             f"(Skipped `{audit.skipped_count}`) · Verified `{audit.verified_count}` · "
             f"Retracted `{audit.retracted_count}` · Metadata Mismatch `{audit.metadata_mismatch_count}` · "
-            f"Unverified `{audit.unverified_count}`",
+            f"Unverified `{audit.unverified_count}` · Upgradable Preprints `{audit.upgradable_count}`",
         ]
     else:
         lines = [
@@ -67,24 +109,37 @@ def format_citation_audit_markdown(audit: CitationAuditReport, *, lang: str = "k
             f"- **요약.** 추출 `{audit.total_extracted}`건 · 검사 `{audit.total_checked}`건 "
             f"(생략 `{audit.skipped_count}`건) · 검증 완료 `{audit.verified_count}`건 · "
             f"철회 탐지 `{audit.retracted_count}`건 · 메타데이터 불일치 `{audit.metadata_mismatch_count}`건 · "
-            f"미검증 `{audit.unverified_count}`건",
+            f"미검증 `{audit.unverified_count}`건 · 출판본 업그레이드 가능 `{audit.upgradable_count}`건",
         ]
     if is_en:
-        if audit.retracted_count > 0:
-            ret_keys = ", ".join(it.entry.key or it.entry.title[:30] for it in audit.items if it.status == "retracted")
-            lines.append(
-                f"- ⚠️ Retracted Citation Warning: {audit.retracted_count} retracted reference(s) detected ({ret_keys})."
-            )
-        if audit.metadata_mismatch_count > 0:
-            lines.append(
-                f"- ⚠️ Metadata Mismatch Warning: {audit.metadata_mismatch_count} citation(s) have conflicting DOI/title/year metadata."
-            )
-        if audit.unverified_count > 0:
-            lines.append(
-                f"- ⚠️ Unverified Citation Warning: {audit.unverified_count} citation(s) could not be verified across OpenAlex/DataCite/CrossRef."
-            )
+        if audit.warnings_en:
+            for w in audit.warnings_en:
+                if not _HAS_HANGUL_RE.search(w):
+                    prefix = "⬆️" if "Preprint Upgrade Available" in w else "⚠️"
+                    lines.append(f"- {prefix} {w}")
+        else:
+            if audit.retracted_count > 0:
+                ret_keys = ", ".join(it.entry.key or it.entry.title[:30] for it in audit.items if it.status == "retracted")
+                lines.append(
+                    f"- ⚠️ Retracted Citation Warning: {audit.retracted_count} retracted reference(s) detected ({ret_keys})."
+                )
+            if audit.metadata_mismatch_count > 0:
+                lines.append(
+                    f"- ⚠️ Metadata Mismatch Warning: {audit.metadata_mismatch_count} citation(s) have conflicting DOI/title/year metadata."
+                )
+            if audit.unverified_count > 0:
+                lines.append(
+                    f"- ⚠️ Unverified Citation Warning: {audit.unverified_count} citation(s) could not be verified across OpenAlex/DataCite/CrossRef."
+                )
+            if audit.upgradable_count > 0:
+                upg_keys = ", ".join(
+                    it.entry.key or it.entry.title[:30] for it in audit.items if it.published_upgrade is not None
+                )
+                lines.append(
+                    f"- ⬆️ Preprint Upgrade Available: {audit.upgradable_count} preprint citation(s) have confirmed peer-reviewed published versions ({upg_keys})."
+                )
         for w in audit.warnings:
-            if not _HAS_HANGUL_RE.search(w):
+            if not _HAS_HANGUL_RE.search(w) and w not in audit.warnings_en:
                 lines.append(f"- ⚠️ {w}")
     elif audit.warnings:
         for w in audit.warnings:
@@ -120,6 +175,12 @@ def format_citation_audit_markdown(audit: CitationAuditReport, *, lang: str = "k
             else:
                 matched_col = "-"
             reason_col = item.reason.replace("|", "/")[:110]
+            if item.published_upgrade is not None:
+                up = item.published_upgrade
+                up_venue = (up.published_venue or "-").replace("|", "/")[:55]
+                up_yr = str(up.published_year) if up.published_year is not None else "?"
+                up_note = f"⬆️ {up_venue} ({up_yr}, `{up.published_doi}`)"
+                reason_col = f"{reason_col} · {up_note}" if reason_col else up_note
             lines.append(
                 f"| `{key_str}` | {badge} | {cited_title} ({cited_yr}) | {matched_col} | {reason_col} |"
             )
@@ -128,6 +189,105 @@ def format_citation_audit_markdown(audit: CitationAuditReport, *, lang: str = "k
             lines.append("- No citations were extracted for verification.")
         else:
             lines.append("- 검사 대상 인용 문헌이 추출되지 않았습니다.")
+    return "\n".join(lines)
+
+
+_TABLE_ISSUE_LABELS_EN: dict[str, str] = {
+    "bold_mismatch": "Bold Mismatch",
+    "underline_mismatch": "Underline Mismatch",
+    "missing_dispersion": "Missing Dispersion",
+    "impossible_significance": "Impossible Significance",
+    "text_table_mismatch": "Text-Table Mismatch",
+}
+
+_TABLE_ISSUE_LABELS_KO: dict[str, str] = {
+    "bold_mismatch": "Bold 최적값 불일치",
+    "underline_mismatch": "Underline 2위 불일치",
+    "missing_dispersion": "분산/±std 누락",
+    "impossible_significance": "불가능한 통계 유의성",
+    "text_table_mismatch": "본문-표 수치 불일치",
+}
+
+
+def format_table_audit_markdown(table_audit: TableAuditReport, *, lang: str = "ko") -> str:
+    """Format deterministic Table & Statistical Consistency Audit results as Markdown."""
+    is_en = str(lang or "").strip().lower().startswith("en")
+    ta = table_audit
+
+    if is_en:
+        lines = [
+            "### Table & Statistical Consistency Audit",
+            "",
+            f"- **Summary.** Source `{ta.source_type}` · Tables Parsed `{ta.tables_parsed}` · "
+            f"Tables Audited `{ta.tables_audited}` · Total Issues `{ta.issue_count}` "
+            f"(Bold `{ta.bold_mismatch_count}` · Underline `{ta.underline_mismatch_count}` · "
+            f"Missing Dispersion `{ta.missing_dispersion_count}` · "
+            f"Impossible Significance `{ta.impossible_significance_count}` · "
+            f"Text-Table Mismatch `{ta.text_table_mismatch_count}`)",
+        ]
+        if ta.format_limited:
+            lines.append(
+                "- **Scope Note.** PDF/arXiv layout limitation: table styling, dispersion, and text-table "
+                "structure checks are skipped (upload `.tex` or `.md` for full table auditing); "
+                "plain-text impossible significance checks were executed."
+            )
+        for w in ta.warnings_en:
+            if not _HAS_HANGUL_RE.search(w):
+                lines.append(f"- ⚠️ {w}")
+    else:
+        lines = [
+            "### 표·통계 일관성 감사 (Table & Statistical Consistency Audit)",
+            "",
+            f"- **요약.** 형식 `{ta.source_type}` · 파싱 표 `{ta.tables_parsed}`개 · "
+            f"감사 대상 표 `{ta.tables_audited}`개 · 탐지 이슈 `{ta.issue_count}`건 "
+            f"(Bold `{ta.bold_mismatch_count}` · Underline `{ta.underline_mismatch_count}` · "
+            f"분산 누락 `{ta.missing_dispersion_count}` · 불가능 유의성 `{ta.impossible_significance_count}` · "
+            f"본문-표 불일치 `{ta.text_table_mismatch_count}`)",
+        ]
+        if ta.format_limited:
+            lines.append(
+                "- **범위 안내.** PDF/arXiv 형식 한계로 표 스타일·분산·본문-표 구조 검사는 생략하고 "
+                "(전체 표 감사는 `.tex` 또는 `.md` 원고에서 지원) 본문 텍스트 기반 불가능 통계 유의성 검사만 수행했습니다."
+            )
+        for w in ta.warnings:
+            lines.append(f"- ⚠️ {w}")
+
+    if ta.issues:
+        if is_en:
+            lines.extend(
+                [
+                    "",
+                    "| Table | Severity | Check | Location | Detail |",
+                    "| :--- | :---: | :--- | :--- | :--- |",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "",
+                    "| 표 | 심각도 | 검사 항목 | 위치 | 상세 진단 |",
+                    "| :--- | :---: | :--- | :--- | :--- |",
+                ]
+            )
+        for iss in ta.issues:
+            tbl = (iss.table_id or "-").replace("|", "/")
+            if is_en:
+                sev = "🔴 Error" if iss.severity == "error" else "⚠️ Warning"
+                chk = _TABLE_ISSUE_LABELS_EN.get(iss.issue_type, iss.issue_type)
+                detail = iss.detail_en.replace("|", "/")
+            else:
+                sev = "🔴 오류" if iss.severity == "error" else "⚠️ 경고"
+                chk = _TABLE_ISSUE_LABELS_KO.get(iss.issue_type, iss.issue_type)
+                detail = iss.detail_ko.replace("|", "/")
+            loc_parts = [p for p in (iss.column, iss.row) if p]
+            loc = " / ".join(loc_parts).replace("|", "/") if loc_parts else "-"
+            lines.append(f"| `{tbl}` | {sev} | {chk} | {loc} | {detail} |")
+    else:
+        if is_en:
+            lines.append("- No table or statistical consistency issues were detected.")
+        else:
+            lines.append("- 탐지된 표·통계 일관성 이슈가 없습니다.")
+
     return "\n".join(lines)
 
 
@@ -279,16 +439,25 @@ def format_stage1_markdown_blocks(report: Stage1Report, *, lang: str = "ko") -> 
             f"### Harness, Context & Loop Execution Log (`{report.passes_run}` pass(es) · `{report.stage1_elapsed_sec}s`)",
             "",
         ]
+        en_warnings = format_harness_warnings_en(h)
+
         for log_item in report.trace_log:
-            trace_lines.append(f"- {log_item}")
-        if h.warnings:
-            trace_lines.append("\n**Harness Formatting & Citation Warnings**")
-            for w in h.warnings:
+            if not _HAS_HANGUL_RE.search(log_item):
+                trace_lines.append(f"- {log_item}")
+        if en_warnings:
+            trace_lines.append("\n**Harness Formatting, Table & Citation Warnings**")
+            for w in en_warnings:
                 trace_lines.append(f"- {w}")
         if h.external_url_status:
             trace_lines.append("\n**External URL Reachability Checks**")
             for u, st in h.external_url_status.items():
-                trace_lines.append(f"- `{u}` → {st}")
+                st_en = (
+                    st.replace("(접속 정상)", "(OK)")
+                    .replace("(접속 불가)", "(Unreachable)")
+                    .replace("연결 실패", "Connection failed")
+                    .replace("확인 불가", "Unknown")
+                )
+                trace_lines.append(f"- `{u}` → {st_en}")
         if report.related_papers:
             trace_lines.append("\n**OpenAlex Prior Art Retrieved During Recalibration Loop**")
             for rp in report.related_papers:
@@ -437,6 +606,7 @@ def export_review_markdown(
         stage1_report, lang=lang
     )
     h = stage1_report.harness_report
+    table_audit_md = format_table_audit_markdown(h.table_audit, lang=lang)
     min_w, max_w = h.recommended_word_range
     mermaid_text = build_review_graph().to_mermaid()
 
@@ -469,6 +639,10 @@ def export_review_markdown(
             "---",
             "",
             citations_md,
+            "",
+            "---",
+            "",
+            table_audit_md,
             "",
             "---",
             "",
@@ -521,6 +695,10 @@ def export_review_markdown(
         "---",
         "",
         citations_md,
+        "",
+        "---",
+        "",
+        table_audit_md,
         "",
         "---",
         "",

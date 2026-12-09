@@ -140,6 +140,19 @@
       kv_sections: "섹션 분량",
       kv_arxiv: "arXiv 분류 추천",
       sec_citation_audit: "참고문헌 검증 및 철회 감사",
+      sec_table_audit: "표·통계 일관성 감사",
+      btn_upgrade_bib: "BibTeX 업그레이드",
+      btn_download_bib: ".bib 다운로드",
+      btn_copy_bib: "복사",
+      bib_copied: "복사됨",
+      loading_upgrade_bib: "출판본 BibTeX 패치 생성 중...",
+      err_upgrade_bib: "BibTeX 업그레이드 실패",
+      no_bib_upgrades: "업그레이드 가능한 프리프린트 항목이 없습니다.",
+      th_tbl_id: "표",
+      th_tbl_sev: "심각도",
+      th_tbl_type: "검사 항목",
+      th_tbl_loc: "위치",
+      th_tbl_detail: "상세 진단",
       sec_reviewer_panel: "심사위원 패널 평가",
       sec_part_breakdown: "파트별 세분화 평가",
       sec_part_hint: "취약 파트 상세 리뷰 연동",
@@ -252,6 +265,19 @@
       kv_sections: "Section Words",
       kv_arxiv: "arXiv Category",
       sec_citation_audit: "Citation & Retraction Audit",
+      sec_table_audit: "Table & Statistical Consistency Audit",
+      btn_upgrade_bib: "Upgrade Preprint BibTeX",
+      btn_download_bib: "Download .bib",
+      btn_copy_bib: "Copy",
+      bib_copied: "Copied",
+      loading_upgrade_bib: "Generating upgraded BibTeX patch...",
+      err_upgrade_bib: "BibTeX upgrade failed",
+      no_bib_upgrades: "No upgradable preprint entries found.",
+      th_tbl_id: "Table",
+      th_tbl_sev: "Severity",
+      th_tbl_type: "Check",
+      th_tbl_loc: "Location",
+      th_tbl_detail: "Diagnostic Detail",
       sec_reviewer_panel: "Reviewer Panel Evaluation",
       sec_part_breakdown: "5-Part Manuscript Breakdown",
       sec_part_hint: "Click any row for targeted deep review",
@@ -349,6 +375,7 @@
     stage2HasRun: false,
     loadedManuscript: null,
     lastStage1Report: null,
+    lastBibUpgrade: null,
     lastMermaidText: "",
     lastVenueFits: [],
     venueRankExpanded: false,
@@ -446,6 +473,13 @@
     runStage1Btn: document.getElementById("runStage1Btn"),
 
     stage1ResultSection: document.getElementById("stage1ResultSection"),
+    upgradeBibBtn: document.getElementById("upgradeBibBtn"),
+    bibUpgradeDiffBox: document.getElementById("bibUpgradeDiffBox"),
+    tableAuditBox: document.getElementById("tableAuditBox"),
+    tableAuditBadges: document.getElementById("tableAuditBadges"),
+    tableAuditNote: document.getElementById("tableAuditNote"),
+    tableAuditWarnings: document.getElementById("tableAuditWarnings"),
+    tableAuditWrap: document.getElementById("tableAuditWrap"),
     stage2Section: document.getElementById("stage2Section"),
     headerExportBtn: document.getElementById("headerExportBtn"),
     exportMdBtn: document.getElementById("exportMdBtn"),
@@ -1217,6 +1251,224 @@
     }
   }
 
+  const TABLE_ISSUE_LABELS = {
+    ko: {
+      bold_mismatch: "Bold 최적값 불일치",
+      underline_mismatch: "Underline 2위 불일치",
+      missing_dispersion: "분산/±std 누락",
+      impossible_significance: "불가능한 통계 유의성",
+      text_table_mismatch: "본문-표 수치 불일치",
+    },
+    en: {
+      bold_mismatch: "Bold Mismatch",
+      underline_mismatch: "Underline Mismatch",
+      missing_dispersion: "Missing Dispersion",
+      impossible_significance: "Impossible Significance",
+      text_table_mismatch: "Text-Table Mismatch",
+    },
+  };
+
+  function renderBibUpgradeDiff(payload) {
+    const box = el.bibUpgradeDiffBox;
+    if (!box) return;
+    if (!payload) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    const diffs = payload.diffs || [];
+    box.classList.remove("hidden");
+    if (!diffs.length) {
+      box.innerHTML = `
+        <div class="bib-upgrade-head">
+          <span class="mono-muted">${escapeHtml(t("no_bib_upgrades"))}</span>
+          <button type="button" class="btn-text" id="closeBibDiffBtn">${escapeHtml(t("btn_close"))}</button>
+        </div>
+      `;
+      document.getElementById("closeBibDiffBtn").addEventListener("click", () => {
+        state.lastBibUpgrade = null;
+        box.classList.add("hidden");
+      });
+      return;
+    }
+
+    const headTitle = isEn()
+      ? `Upgraded ${diffs.length} Preprint BibTeX Entr${diffs.length === 1 ? "y" : "ies"}`
+      : `프리프린트 BibTeX ${diffs.length}건 출판본 업그레이드 완료`;
+
+    box.innerHTML = `
+      <div class="bib-upgrade-head">
+        <strong>${escapeHtml(headTitle)}</strong>
+        <div class="row-inline">
+          <button type="button" class="btn-outline btn-xs" id="copyUpgradedBibBtn">${escapeHtml(t("btn_copy_bib"))}</button>
+          <button type="button" class="btn-primary btn-xs" id="downloadUpgradedBibBtn">${escapeHtml(t("btn_download_bib"))}</button>
+          <button type="button" class="btn-text" id="closeBibDiffBtn">${escapeHtml(t("btn_close"))}</button>
+        </div>
+      </div>
+      <div class="bib-diff-list">
+        ${diffs.map(d => `
+          <div class="bib-diff-card">
+            <div class="bib-diff-head num">
+              <code>${escapeHtml(d.key)}</code>
+              <span class="mono-muted">@${escapeHtml(d.old_entry_type)} → @${escapeHtml(d.new_entry_type)} · ${escapeHtml(d.published_venue)} (${escapeHtml(d.published_year ?? "?")}) · <code>${escapeHtml(d.published_doi)}</code></span>
+            </div>
+            <div class="bib-diff-grid">
+              <pre class="bib-diff-pre bib-diff-before">${escapeHtml(d.before_bib)}</pre>
+              <pre class="bib-diff-pre bib-diff-after">${escapeHtml(d.after_bib)}</pre>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+
+    document.getElementById("closeBibDiffBtn").addEventListener("click", () => {
+      state.lastBibUpgrade = null;
+      box.classList.add("hidden");
+    });
+    document.getElementById("copyUpgradedBibBtn").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      try {
+        await navigator.clipboard.writeText(payload.upgraded_bibtex || "");
+        btn.textContent = t("bib_copied");
+        setTimeout(() => { btn.textContent = t("btn_copy_bib"); }, 1500);
+      } catch (_err) {
+        // Clipboard unavailable
+      }
+    });
+    document.getElementById("downloadUpgradedBibBtn").addEventListener("click", () => {
+      const blob = new Blob([payload.upgraded_bibtex || ""], { type: "application/x-bibtex;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "upgraded_refs.bib";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  async function handleUpgradeBibtex() {
+    const btn = el.upgradeBibBtn;
+    const box = el.bibUpgradeDiffBox;
+    if (!btn || !box) return;
+    btn.disabled = true;
+    box.classList.remove("hidden");
+    box.innerHTML = `<div class="status-line"><span class="spinner"></span>${escapeHtml(t("loading_upgrade_bib"))}</div>`;
+    try {
+      const res = await fetch("api/upgrade_bibtex", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || t("err_upgrade_bib"));
+      state.lastBibUpgrade = data;
+      renderBibUpgradeDiff(data);
+    } catch (err) {
+      state.lastBibUpgrade = null;
+      box.innerHTML = `<div style="color:var(--err); font-size:12px;">${escapeHtml(t("err_prefix"))}: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderTableAudit(ta) {
+    if (!el.tableAuditBox) return;
+    const audit = ta || {
+      source_type: "pdf",
+      format_limited: false,
+      tables_parsed: 0,
+      tables_audited: 0,
+      issue_count: 0,
+      bold_mismatch_count: 0,
+      underline_mismatch_count: 0,
+      missing_dispersion_count: 0,
+      impossible_significance_count: 0,
+      text_table_mismatch_count: 0,
+      tables: [],
+      issues: [],
+      warnings: [],
+      warnings_en: [],
+    };
+
+    const issues = audit.issues || [];
+    const errCnt = issues.filter(it => it.severity === "error").length;
+    const warnCnt = issues.filter(it => it.severity !== "error").length;
+
+    el.tableAuditBadges.innerHTML = `
+      <span class="cite-cnt-muted">${isEn() ? "Parsed" : "파싱 표"} ${audit.tables_parsed}</span>
+      <span class="cite-cnt-muted">${isEn() ? "Audited" : "감사"} ${audit.tables_audited}</span>
+      <span class="${errCnt > 0 ? "cite-cnt-err" : "cite-cnt-ok"}">${isEn() ? "Errors" : "오류"} ${errCnt}</span>
+      <span class="${warnCnt > 0 ? "cite-cnt-warn" : "cite-cnt-muted"}">${isEn() ? "Warnings" : "경고"} ${warnCnt}</span>
+    `;
+
+    if (audit.format_limited) {
+      el.tableAuditNote.classList.remove("hidden");
+      el.tableAuditNote.textContent = isEn()
+        ? "PDF/arXiv scope note: table styling/structure checks require LaTeX (.tex) or Markdown (.md); plain-text impossible significance checks were executed."
+        : "PDF/arXiv 범위 안내: 표 스타일·구조 검사는 LaTeX(.tex) 또는 Markdown(.md) 원고에서 수행되며, 현재 원고에는 본문 기반 불가능 통계 유의성 검사만 적용되었습니다.";
+    } else {
+      el.tableAuditNote.classList.add("hidden");
+      el.tableAuditNote.textContent = "";
+    }
+
+    const warnList = isEn() ? (audit.warnings_en || []) : (audit.warnings || []);
+    if (warnList.length) {
+      el.tableAuditWarnings.classList.remove("hidden");
+      el.tableAuditWarnings.innerHTML = warnList.map(w => `<div>${escapeHtml(w)}</div>`).join("");
+    } else {
+      el.tableAuditWarnings.classList.add("hidden");
+      el.tableAuditWarnings.innerHTML = "";
+    }
+
+    if (!issues.length) {
+      const emptyMsg = isEn()
+        ? (audit.tables_parsed > 0
+            ? `No table or statistical consistency issues detected across ${audit.tables_parsed} parsed table(s).`
+            : "No table or statistical consistency issues detected.")
+        : (audit.tables_parsed > 0
+            ? `파싱된 ${audit.tables_parsed}개 표와 본문에서 통계·표 일관성 이슈가 탐지되지 않았습니다.`
+            : "탐지된 표·통계 일관성 이슈가 없습니다.");
+      el.tableAuditWrap.innerHTML = `<div style="padding:12px; font-size:12px; color:var(--muted);">${escapeHtml(emptyMsg)}</div>`;
+      return;
+    }
+
+    const typeLabels = isEn() ? TABLE_ISSUE_LABELS.en : TABLE_ISSUE_LABELS.ko;
+    el.tableAuditWrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>${escapeHtml(t("th_tbl_id"))}</th>
+            <th>${escapeHtml(t("th_tbl_sev"))}</th>
+            <th>${escapeHtml(t("th_tbl_type"))}</th>
+            <th>${escapeHtml(t("th_tbl_loc"))}</th>
+            <th>${escapeHtml(t("th_tbl_detail"))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${issues.map(iss => {
+            const isErr = iss.severity === "error";
+            const rowCls = isErr ? "tbl-row-err" : "tbl-row-warn";
+            const sevText = isErr ? (isEn() ? "Error" : "오류") : (isEn() ? "Warning" : "경고");
+            const locParts = [iss.column, iss.row].filter(Boolean);
+            const locText = locParts.length ? locParts.join(" / ") : "-";
+            const detailText = isEn() ? (iss.detail_en || iss.detail_ko) : (iss.detail_ko || iss.detail_en);
+            return `
+              <tr class="${rowCls}">
+                <td class="num"><code>${escapeHtml(iss.table_id || "-")}</code></td>
+                <td><span class="sev-label ${escapeHtml(iss.severity)}">${escapeHtml(sevText)}</span></td>
+                <td>${escapeHtml(typeLabels[iss.issue_type] || iss.issue_type)}</td>
+                <td style="font-size:12px; color:var(--ink-secondary);">${escapeHtml(locText)}</td>
+                <td style="font-size:12px; color:var(--ink-secondary);">${escapeHtml(detailText)}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
   function renderCitationAudit(ca) {
     const badgesEl = document.getElementById("citationBadges");
     const warnEl = document.getElementById("citationWarnings");
@@ -1229,22 +1481,35 @@
       retracted_count: 0,
       metadata_mismatch_count: 0,
       unverified_count: 0,
+      upgradable_count: 0,
       items: [],
       warnings: [],
+      warnings_en: [],
     };
+    const upgCount = Number(audit.upgradable_count || 0);
 
     badgesEl.innerHTML = `
       <span class="cite-cnt-ok">Verified ${audit.verified_count}</span>
       <span class="${audit.retracted_count > 0 ? "cite-cnt-err" : "cite-cnt-muted"}">Retracted ${audit.retracted_count}</span>
       <span class="${audit.metadata_mismatch_count > 0 ? "cite-cnt-warn" : "cite-cnt-muted"}">Mismatch ${audit.metadata_mismatch_count}</span>
       <span class="cite-cnt-muted">Unverified ${audit.unverified_count}</span>
+      <span class="${upgCount > 0 ? "cite-cnt-info" : "cite-cnt-muted"}">Upgradable ${upgCount}</span>
     `;
 
-    if (audit.warnings && audit.warnings.length) {
+    if (el.upgradeBibBtn) {
+      const canUpgradeBib = Boolean(
+        upgCount > 0 && state.loadedManuscript && state.loadedManuscript.has_bibtex
+      );
+      el.upgradeBibBtn.classList.toggle("hidden", !canUpgradeBib);
+    }
+
+    const citeWarnings = isEn() ? (audit.warnings_en || []) : (audit.warnings || []);
+    if (citeWarnings.length) {
       warnEl.classList.remove("hidden");
-      warnEl.innerHTML = audit.warnings.map(w => `<div>${escapeHtml(w)}</div>`).join("");
+      warnEl.innerHTML = citeWarnings.map(w => `<div>${escapeHtml(w)}</div>`).join("");
     } else {
       warnEl.classList.add("hidden");
+      warnEl.innerHTML = "";
     }
 
     const items = audit.items || [];
@@ -1280,13 +1545,17 @@
             const matchedInfo = (item.matched_title || item.matched_doi)
               ? `${escapeHtml((item.matched_title || "-").slice(0, 62))} (${escapeHtml(item.matched_source || "-")}, ${escapeHtml(item.matched_year ?? "?")}${item.matched_doi ? `, <code>${escapeHtml(item.matched_doi)}</code>` : ""})`
               : "-";
+            const up = item.published_upgrade;
+            const upHtml = up
+              ? `<div class="cite-upgrade-note">↑ ${escapeHtml(up.published_venue || "-")} (${escapeHtml(up.published_year ?? "?")}) · <code>${escapeHtml(up.published_doi)}</code></div>`
+              : "";
             return `
               <tr class="${rowCls}">
                 <td class="num"><code>${escapeHtml(item.entry.key || "-")}</code></td>
                 <td><span class="status-label ${escapeHtml(item.status)}">${escapeHtml(CITE_STATUS_LABELS[item.status] || item.status)}</span></td>
                 <td>${escapeHtml(citedTitle.slice(0, 78))} <span class="mono-muted">(${escapeHtml(citedYear)})</span></td>
                 <td>${matchedInfo}</td>
-                <td style="font-size:12px; color:var(--muted);">${escapeHtml(item.reason || "")}</td>
+                <td style="font-size:12px; color:var(--muted);">${escapeHtml(item.reason || "")}${upHtml}</td>
               </tr>
             `;
           }).join("")}
@@ -1510,8 +1779,15 @@
       arxivRow.classList.add("hidden");
     }
 
-    // Citation & Retraction Audit
+    // Citation & Retraction Audit + Table & Statistical Consistency Audit
     renderCitationAudit(ca);
+    if (!opts.preserveStage2) {
+      state.lastBibUpgrade = null;
+      renderBibUpgradeDiff(null);
+    } else if (state.lastBibUpgrade) {
+      renderBibUpgradeDiff(state.lastBibUpgrade);
+    }
+    renderTableAudit(h.table_audit);
 
     // 4-Reviewer Panel
     const profileDisplay = formatProfileLabel(report.persona_profile, report.persona_profile_label);
@@ -1865,6 +2141,9 @@
     el.stage1GuidelinesBtn.addEventListener("click", fetchJournalGuidelines);
 
     el.runStage1Btn.addEventListener("click", () => runStage1(null));
+    if (el.upgradeBibBtn) {
+      el.upgradeBibBtn.addEventListener("click", handleUpgradeBibtex);
+    }
 
     document.querySelectorAll(".mode-tab").forEach(btn => {
       btn.addEventListener("click", () => {

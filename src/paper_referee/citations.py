@@ -5,12 +5,19 @@ from __future__ import annotations
 from difflib import SequenceMatcher
 import re
 import time
-from typing import Any, Sequence
+from typing import Any, Iterator, Literal, Sequence
+import unicodedata
 import urllib.parse
 
 import httpx
 
-from .models import CitationAuditItem, CitationAuditReport, CitationEntry
+from .models import (
+    BibtexUpgradeDiff,
+    CitationAuditItem,
+    CitationAuditReport,
+    CitationEntry,
+    PublishedUpgradeMatch,
+)
 from .openalex import with_openalex_api_key
 
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
@@ -18,7 +25,7 @@ CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 DATACITE_DOIS_URL = "https://api.datacite.org/dois"
 DOI_ORG_URL = "https://doi.org"
 AUDIT_HEADERS = {
-    "User-Agent": "PaperReferee/1.0 (mailto:research@example.org)",
+    "User-Agent": "PaperReferee/1.0 (+https://github.com/JuHyeong0924/paper-referee)",
     "Accept": "application/json",
 }
 
@@ -27,7 +34,55 @@ _ARXIV_RE = re.compile(
     r"(?:arxiv(?:\s+preprint)?(?:\s+arxiv)?(?:\.org/(?:abs|pdf))?\s*[:/]\s*|corr,?\s+abs/)(\d{4}\.\d{4,5}(?:v\d+)?)",
     flags=re.IGNORECASE,
 )
+_ARXIV_DOI_OR_URL_RE = re.compile(
+    r"(?:arxiv\.org/(?:abs|pdf)/|10\.48550/arxiv\.)(\d{4}\.\d{4,5})(?:v\d+)?",
+    flags=re.IGNORECASE,
+)
 _YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+
+_PREPRINT_DOI_PREFIXES: tuple[str, ...] = (
+    "10.48550/",
+    "10.1101/",
+    "10.20944/",
+    "10.21203/",
+    "10.2139/ssrn",
+    "10.26434/",
+    "10.36227/",
+)
+_REJECT_CANDIDATE_DOI_PREFIXES: tuple[str, ...] = (
+    "10.48550/",
+    "10.1101/",
+    "10.20944/",
+    "10.21203/",
+    "10.2139/ssrn",
+    "10.26434/",
+    "10.36227/",
+    "10.65215/",
+)
+_PREPRINT_VENUE_RE = re.compile(
+    r"\b(?:arxiv|corr|biorxiv|medrxiv|ssrn|research\s+square|techrxiv|chemrxiv|preprints?)\b",
+    flags=re.IGNORECASE,
+)
+_REJECT_CANDIDATE_VENUE_RE = re.compile(
+    r"(?:\barxiv\b|\bcorr\b|\bbiorxiv\b|\bmedrxiv\b|\bssrn\b|research\s+square|\btechrxiv\b|\bchemrxiv\b|preprints\.org|\bpreprints?\b|\bhal\b|\bzenodo\b|\bfigshare\b|osf\s+preprints)",
+    flags=re.IGNORECASE,
+)
+_BIB_NEXT_TOKEN_RE = re.compile(r"[%@]")
+_REJECT_CANDIDATE_TYPES: frozenset[str] = frozenset(
+    {"preprint", "posted-content", "peer-review", "erratum", "paratext", "dataset", "component"}
+)
+_ERRATUM_TITLE_PREFIXES: tuple[str, ...] = (
+    "erratum",
+    "corrigendum",
+    "comment on",
+    "reply to",
+    "response to",
+)
+_CONFERENCE_MARKERS_RE = re.compile(
+    r"\b(?:proceedings|conference|symposium|workshop|annual\s+meeting|neurips|nips|icml|iclr|cvpr|iccv|eccv|aaai|ijcai|acl|emnlp|naacl|kdd|sigir|icra|iros|neural\s+information\s+processing\s+systems)\b",
+    flags=re.IGNORECASE,
+)
+_AUTHOR_SUFFIXES: frozenset[str] = frozenset({"jr", "sr", "ii", "iii", "iv", "v", "phd", "md"})
 
 
 def normalize_doi(raw_doi: str | None) -> str | None:
@@ -87,19 +142,32 @@ def compute_title_similarity(title_a: str, title_b: str) -> float:
     return round(min(1.0, score), 4)
 
 
-def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
-    """Parse BibTeX entries (`@article{...}`, `@inproceedings{...}`, etc.) into CitationEntry models."""
-    if not bibtex_text or "@" not in bibtex_text:
-        return []
+def _is_escaped_bs(text: str, idx: int) -> bool:
+    bs = 0
+    j = idx - 1
+    while j >= 0 and text[j] == "\\":
+        bs += 1
+        j -= 1
+    return (bs % 2) == 1
 
-    entries: list[CitationEntry] = []
+
+def _iter_bibtex_entry_spans(
+    bibtex_text: str,
+) -> Iterator[tuple[int, int, str, str, str, int]]:
+    """Yield `(at_idx, end_idx, entry_type, open_ch, close_ch, body_start)` skipping `%` comment lines."""
     pos = 0
     length = len(bibtex_text)
-
     while pos < length:
-        at_idx = bibtex_text.find("@", pos)
-        if at_idx == -1:
+        m_tok = _BIB_NEXT_TOKEN_RE.search(bibtex_text, pos)
+        if not m_tok:
             break
+        tok_idx = m_tok.start()
+        if bibtex_text[tok_idx] == "%":
+            nl = bibtex_text.find("\n", tok_idx + 1)
+            pos = length if nl == -1 else nl + 1
+            continue
+
+        at_idx = tok_idx
         header_match = re.match(r"@([A-Za-z]+)\s*([{(])", bibtex_text[at_idx:])
         if not header_match:
             pos = at_idx + 1
@@ -109,27 +177,72 @@ def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
         open_ch = header_match.group(2)
         close_ch = "}" if open_ch == "{" else ")"
         body_start = at_idx + header_match.end()
-
-        depth = 1
         cursor = body_start
         in_quotes = False
-        while cursor < length and depth > 0:
-            ch = bibtex_text[cursor]
-            if ch == '"' and (cursor == 0 or bibtex_text[cursor - 1] != "\\"):
-                in_quotes = not in_quotes
-            elif not in_quotes:
-                if ch == open_ch:
-                    depth += 1
-                elif ch == close_ch:
-                    depth -= 1
-            cursor += 1
 
-        if depth != 0:
+        if open_ch == "{":
+            depth = 1
+            while cursor < length and depth > 0:
+                ch = bibtex_text[cursor]
+                if in_quotes:
+                    if ch == "{" and not _is_escaped_bs(bibtex_text, cursor):
+                        depth += 1
+                    elif ch == "}" and not _is_escaped_bs(bibtex_text, cursor):
+                        depth -= 1
+                    elif ch == '"' and depth == 1 and not _is_escaped_bs(bibtex_text, cursor):
+                        in_quotes = False
+                else:
+                    if ch == '"' and depth == 1 and not _is_escaped_bs(bibtex_text, cursor):
+                        in_quotes = True
+                    elif ch == "{" and not _is_escaped_bs(bibtex_text, cursor):
+                        depth += 1
+                    elif ch == "}" and not _is_escaped_bs(bibtex_text, cursor):
+                        depth -= 1
+                cursor += 1
+            closed = depth == 0
+        else:
+            paren_depth = 1
+            brace_depth = 0
+            while cursor < length and paren_depth > 0:
+                ch = bibtex_text[cursor]
+                if in_quotes:
+                    if ch == "{" and not _is_escaped_bs(bibtex_text, cursor):
+                        brace_depth += 1
+                    elif ch == "}" and not _is_escaped_bs(bibtex_text, cursor):
+                        brace_depth = max(0, brace_depth - 1)
+                    elif ch == '"' and brace_depth == 0 and not _is_escaped_bs(bibtex_text, cursor):
+                        in_quotes = False
+                else:
+                    if ch == '"' and brace_depth == 0 and not _is_escaped_bs(bibtex_text, cursor):
+                        in_quotes = True
+                    elif ch == "{" and not _is_escaped_bs(bibtex_text, cursor):
+                        brace_depth += 1
+                    elif ch == "}" and not _is_escaped_bs(bibtex_text, cursor):
+                        brace_depth = max(0, brace_depth - 1)
+                    elif brace_depth == 0:
+                        if ch == "(":
+                            paren_depth += 1
+                        elif ch == ")":
+                            paren_depth -= 1
+                cursor += 1
+            closed = paren_depth == 0
+
+        if not closed:
             break
 
+        pos = cursor
+        yield at_idx, cursor, entry_type, open_ch, close_ch, body_start
+
+
+def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
+    """Parse BibTeX entries (`@article{...}`, `@inproceedings{...}`, etc.) into CitationEntry models."""
+    if not bibtex_text or "@" not in bibtex_text:
+        return []
+
+    entries: list[CitationEntry] = []
+    for at_idx, cursor, entry_type, _open_ch, _close_ch, body_start in _iter_bibtex_entry_spans(bibtex_text):
         raw_entry = bibtex_text[at_idx:cursor]
         body = bibtex_text[body_start : cursor - 1].strip()
-        pos = cursor
 
         if entry_type in ("comment", "preamble", "string"):
             continue
@@ -166,6 +279,8 @@ def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
             arx_m = _ARXIV_RE.search(raw_entry)
             if arx_m:
                 arxiv_id = arx_m.group(1)
+            elif doi and doi.startswith("10.48550/arxiv."):
+                arxiv_id = doi.split("10.48550/arxiv.", 1)[1]
 
         venue = _clean_latex_text(fields.get("journal") or fields.get("booktitle") or fields.get("publisher") or "")
         entries.append(
@@ -186,59 +301,7 @@ def parse_bibtex_entries(bibtex_text: str) -> list[CitationEntry]:
 
 
 def _parse_bibtex_fields(fields_str: str) -> dict[str, str]:
-    fields: dict[str, str] = {}
-    i = 0
-    n = len(fields_str)
-    while i < n:
-        while i < n and fields_str[i] in " \t\r\n,":
-            i += 1
-        if i >= n:
-            break
-        name_start = i
-        while i < n and (fields_str[i].isalnum() or fields_str[i] in "_-"):
-            i += 1
-        field_name = fields_str[name_start:i].strip().lower()
-        while i < n and fields_str[i] in " \t\r\n":
-            i += 1
-        if i >= n or fields_str[i] != "=":
-            while i < n and fields_str[i] != ",":
-                i += 1
-            continue
-        i += 1  # skip '='
-        while i < n and fields_str[i] in " \t\r\n":
-            i += 1
-        if i >= n:
-            break
-
-        if fields_str[i] == "{":
-            depth = 1
-            val_start = i + 1
-            i += 1
-            while i < n and depth > 0:
-                if fields_str[i] == "{":
-                    depth += 1
-                elif fields_str[i] == "}":
-                    depth -= 1
-                i += 1
-            val = fields_str[val_start : i - 1]
-        elif fields_str[i] == '"':
-            val_start = i + 1
-            i += 1
-            while i < n:
-                if fields_str[i] == '"' and fields_str[i - 1] != "\\":
-                    break
-                i += 1
-            val = fields_str[val_start:i]
-            i += 1
-        else:
-            val_start = i
-            while i < n and fields_str[i] not in ",\r\n}":
-                i += 1
-            val = fields_str[val_start:i].strip()
-
-        if field_name:
-            fields[field_name] = val.strip()
-    return fields
+    return {low: inner for _, low, _, inner in _parse_bibtex_fields_ordered(fields_str)}
 
 
 def _extract_reference_block(text: str) -> str:
@@ -485,7 +548,7 @@ def _get_with_retry(
             if resp.status_code in (429, 502, 503, 504) and attempt < max_attempts - 1:
                 if not is_mock:
                     retry_after = resp.headers.get("Retry-After")
-                    wait_sec = 0.7 * (attempt + 1)
+                    wait_sec = 1.2 * (attempt + 1)
                     if retry_after:
                         try:
                             wait_sec = max(0.5, min(5.0, float(retry_after)))
@@ -534,8 +597,19 @@ def _batch_lookup_datacite_dois(
             title = str((titles[0] or {}).get("title") or "").strip() if titles else ""
             pub_yr = attrs.get("publicationYear")
             year = int(pub_yr) if isinstance(pub_yr, int) else None
+            authors: list[str] = []
+            for creator in attrs.get("creators") or []:
+                if not isinstance(creator, dict):
+                    continue
+                c_name = str(creator.get("name") or "").strip()
+                if not c_name:
+                    family = str(creator.get("familyName") or "").strip()
+                    given = str(creator.get("givenName") or "").strip()
+                    c_name = f"{family}, {given}".strip(", ") if family else given
+                if c_name:
+                    authors.append(c_name)
             if rec_doi:
-                found[rec_doi] = {"title": title, "year": year, "doi": rec_doi}
+                found[rec_doi] = {"title": title, "year": year, "doi": rec_doi, "authors": authors}
     return found
 
 
@@ -571,10 +645,37 @@ def _batch_lookup_openalex_dois(
                 break
             if resp.status_code != 200:
                 continue
+            chunk_set = {d.lower() for d in chunk}
             for work in resp.json().get("results", []) or []:
                 w_doi = normalize_doi(work.get("doi"))
                 if w_doi:
                     found[w_doi] = work
+
+                # Also index merged works by any queried arXiv DOI present in ids or locations
+                candidate_refs: list[str] = []
+                ids_obj = work.get("ids") or {}
+                if isinstance(ids_obj, dict):
+                    for key in ("doi", "arxiv"):
+                        val = ids_obj.get(key)
+                        if isinstance(val, str) and val:
+                            candidate_refs.append(val)
+                for loc in work.get("locations") or []:
+                    if not isinstance(loc, dict):
+                        continue
+                    for key in ("landing_page_url", "pdf_url", "doi"):
+                        val = loc.get(key)
+                        if isinstance(val, str) and val:
+                            candidate_refs.append(val)
+
+                for ref_str in candidate_refs:
+                    ref_doi = normalize_doi(ref_str)
+                    if ref_doi and ref_doi in chunk_set:
+                        found[ref_doi] = work
+                    arx_m = _ARXIV_DOI_OR_URL_RE.search(ref_str)
+                    if arx_m:
+                        arx_doi = f"10.48550/arxiv.{arx_m.group(1).lower()}"
+                        if arx_doi in chunk_set:
+                            found[arx_doi] = work
         except (httpx.HTTPError, ValueError):
             continue
     return found, rate_limited
@@ -716,11 +817,455 @@ def _search_crossref_by_title(
     return best_item, best_sim, False
 
 
+def _is_preprint_entry(entry: CitationEntry, lookup_doi: str | None) -> bool:
+    """Return True when a citation represents a preprint (arXiv/bioRxiv/SSRN/etc.) eligible for upgrade."""
+    entry_doi = normalize_doi(entry.doi)
+    has_non_preprint_doi = bool(
+        entry_doi
+        and entry_doi.startswith("10.")
+        and not any(entry_doi.startswith(pref) for pref in _PREPRINT_DOI_PREFIXES)
+    )
+    venue_clean = (entry.venue or "").strip()
+    has_non_preprint_venue = bool(venue_clean and not _PREPRINT_VENUE_RE.search(venue_clean))
+
+    # Already has both a published publisher DOI and a non-preprint venue -> never upgrade
+    if has_non_preprint_doi and has_non_preprint_venue:
+        return False
+
+    if entry.arxiv_id:
+        return True
+    if lookup_doi and any(lookup_doi.lower().startswith(pref) for pref in _PREPRINT_DOI_PREFIXES):
+        return True
+    if venue_clean and _PREPRINT_VENUE_RE.search(venue_clean):
+        return True
+    if (
+        entry.source == "bibtex"
+        and not has_non_preprint_doi
+        and not has_non_preprint_venue
+        and bool(re.match(r"^\s*@(?:misc|unpublished)\b", entry.raw_text or "", flags=re.IGNORECASE))
+    ):
+        return True
+    return False
+
+
+def _extract_surnames(authors: Sequence[str]) -> list[str]:
+    """Normalize BibTeX/OpenAlex/CrossRef author strings into deduplicated lowercase surnames."""
+    surnames: list[str] = []
+    seen: set[str] = set()
+    for raw in authors:
+        if not raw:
+            continue
+        cleaned = _clean_latex_text(str(raw))
+        cleaned = unicodedata.normalize("NFKD", cleaned).encode("ascii", "ignore").decode("ascii").lower()
+        cleaned = re.sub(r"\bet\s+al\.?\b", " ", cleaned)
+        cleaned = cleaned.strip(" ,;.")
+        if not cleaned or cleaned in ("others", "et al", "anonymous"):
+            continue
+
+        if "," in cleaned:
+            # BibTeX "Last, First" or "Last Jr., First"
+            surname_part = cleaned.split(",", 1)[0].strip()
+        else:
+            surname_part = cleaned
+
+        raw_tokens = [tok.strip(".,;:'\"()[]{}") for tok in re.split(r"[\s]+", surname_part) if tok.strip(".,;:'\"()[]{}")]
+        if not raw_tokens:
+            continue
+
+        # Strip trailing generational/academic suffixes (jr, sr, ii, iii, iv)
+        while len(raw_tokens) > 1 and raw_tokens[-1] in _AUTHOR_SUFFIXES:
+            raw_tokens.pop()
+
+        # Skip initial-only fragments such as "Y." or "A. J."
+        alpha_tokens = [re.sub(r"[^a-z]", "", tok) for tok in raw_tokens]
+        alpha_tokens = [tok for tok in alpha_tokens if tok]
+        if not alpha_tokens or all(len(tok) <= 1 for tok in alpha_tokens):
+            continue
+
+        # Take the final substantive surname token (handles "First Middle Last" & "van der Waals")
+        surname = ""
+        for tok in reversed(alpha_tokens):
+            if tok in _AUTHOR_SUFFIXES:
+                continue
+            if len(tok) >= 2:
+                surname = tok
+                break
+        if surname and surname not in seen:
+            seen.add(surname)
+            surnames.append(surname)
+    return surnames
+
+
+def compute_author_overlap(
+    authors_a: Sequence[str],
+    authors_b: Sequence[str],
+) -> tuple[float, bool]:
+    """Compute surname overlap ratio and strict author-match gate between two author lists."""
+    surnames_a = _extract_surnames(authors_a)
+    surnames_b = _extract_surnames(authors_b)
+    if not surnames_a or not surnames_b:
+        return 0.0, False
+    inter = set(surnames_a) & set(surnames_b)
+    overlap = len(inter) / min(len(surnames_a), len(surnames_b))
+    passed = (overlap >= 0.50) and (surnames_a[0] == surnames_b[0] or len(inter) >= 2)
+    return round(min(1.0, overlap), 4), bool(passed)
+
+
+def _openalex_author_names(work: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    for auth in work.get("authorships") or []:
+        if not isinstance(auth, dict):
+            continue
+        author_obj = auth.get("author") or {}
+        name = str(author_obj.get("display_name") or auth.get("raw_author_name") or "").strip()
+        if name:
+            names.append(name)
+    return names
+
+
+def _crossref_author_names(item: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    for auth in item.get("author") or []:
+        if not isinstance(auth, dict):
+            continue
+        family = str(auth.get("family") or "").strip()
+        given = str(auth.get("given") or "").strip()
+        if family:
+            names.append(f"{family}, {given}" if given else family)
+        else:
+            lit = str(auth.get("literal") or auth.get("name") or "").strip()
+            if lit:
+                names.append(lit)
+    return names
+
+
+def _classify_entry_type(work_type: str, venue: str) -> Literal["article", "inproceedings"]:
+    wt = (work_type or "").lower().strip()
+    if wt in ("conference-paper", "proceedings-article"):
+        return "inproceedings"
+    if _CONFERENCE_MARKERS_RE.search(venue or ""):
+        return "inproceedings"
+    return "article"
+
+
+def _is_erratum_title(cand_title: str, ref_title: str) -> bool:
+    c_low = _normalize_title_for_compare(cand_title)
+    r_low = _normalize_title_for_compare(ref_title)
+    for pref in _ERRATUM_TITLE_PREFIXES:
+        if c_low.startswith(pref) and not r_low.startswith(pref):
+            return True
+    return False
+
+
+def _is_valid_published_doi(doi: str | None) -> bool:
+    if not doi or not doi.startswith("10."):
+        return False
+    low = doi.lower()
+    return not any(low.startswith(pref) for pref in _REJECT_CANDIDATE_DOI_PREFIXES)
+
+
+def _extract_openalex_published_candidate(work: dict[str, Any]) -> dict[str, Any] | None:
+    """Validate and normalize an OpenAlex work as a peer-reviewed published upgrade candidate."""
+    if not isinstance(work, dict):
+        return None
+    title = str(work.get("title") or "").strip()
+    if not title:
+        return None
+    is_ret = bool(work.get("is_retracted", False)) or title.lower().startswith(
+        ("retracted:", "retraction:", "withdrawn:")
+    )
+    if is_ret:
+        return None
+    doi = normalize_doi(work.get("doi"))
+    if not _is_valid_published_doi(doi):
+        return None
+    w_type = str(work.get("type") or "").lower().strip()
+    if w_type in _REJECT_CANDIDATE_TYPES:
+        return None
+
+    venue = ""
+    publisher = ""
+    locs: list[dict[str, Any]] = []
+    pl = work.get("primary_location")
+    if isinstance(pl, dict):
+        locs.append(pl)
+    for loc in work.get("locations") or []:
+        if isinstance(loc, dict) and loc is not pl:
+            locs.append(loc)
+    for loc in locs:
+        src = loc.get("source")
+        if not isinstance(src, dict):
+            continue
+        src_name = str(src.get("display_name") or "").strip()
+        if not src_name or _REJECT_CANDIDATE_VENUE_RE.search(src_name):
+            continue
+        src_type = str(src.get("type") or "").lower().strip()
+        if src_type == "repository":
+            continue
+        venue = src_name
+        publisher = str(src.get("host_organization_name") or "").strip()
+        break
+
+    if not venue:
+        return None
+
+    pub_yr = work.get("publication_year")
+    year = int(pub_yr) if isinstance(pub_yr, int) else None
+    biblio = work.get("biblio") if isinstance(work.get("biblio"), dict) else {}
+    volume = str(biblio.get("volume") or "").strip()
+    issue = str(biblio.get("issue") or "").strip()
+    fp = str(biblio.get("first_page") or "").strip()
+    lp = str(biblio.get("last_page") or "").strip()
+    pages = f"{fp}--{lp}" if (fp and lp and fp != lp) else (fp or lp)
+
+    return {
+        "doi": doi,
+        "title": title,
+        "venue": venue,
+        "year": year,
+        "entry_type": _classify_entry_type(w_type, venue),
+        "volume": volume,
+        "issue": issue,
+        "pages": pages,
+        "publisher": publisher,
+        "authors": _openalex_author_names(work),
+    }
+
+
+def _extract_crossref_published_candidate(item: dict[str, Any]) -> dict[str, Any] | None:
+    """Validate and normalize a CrossRef item as a peer-reviewed published upgrade candidate."""
+    if not isinstance(item, dict):
+        return None
+    if _crossref_is_retracted(item):
+        return None
+    doi = normalize_doi(item.get("DOI"))
+    if not _is_valid_published_doi(doi):
+        return None
+    w_type = str(item.get("type") or "").lower().strip()
+    if w_type in _REJECT_CANDIDATE_TYPES:
+        return None
+    titles = item.get("title") or []
+    title = str(titles[0] if titles else "").strip()
+    if not title:
+        return None
+    containers = item.get("container-title") or []
+    venue = str(containers[0] if containers else "").strip()
+    if not venue or _REJECT_CANDIDATE_VENUE_RE.search(venue):
+        return None
+
+    year = _crossref_extract_year(item)
+    volume = str(item.get("volume") or "").strip()
+    issue = str(item.get("issue") or "").strip()
+    raw_page = str(item.get("page") or "").strip()
+    pages = raw_page.replace("-", "--", 1) if re.fullmatch(r"\d+-\d+", raw_page) else raw_page
+    publisher = str(item.get("publisher") or "").strip()
+
+    return {
+        "doi": doi,
+        "title": title,
+        "venue": venue,
+        "year": year,
+        "entry_type": _classify_entry_type(w_type, venue),
+        "volume": volume,
+        "issue": issue,
+        "pages": pages,
+        "publisher": publisher,
+        "authors": _crossref_author_names(item),
+    }
+
+
+def _resolve_preprint_upgrade(
+    entry: CitationEntry,
+    lookup_doi: str | None,
+    *,
+    matched_title: str,
+    matched_year: int | None,
+    oa_by_doi: dict[str, dict[str, Any]],
+    dc_by_doi: dict[str, dict[str, Any]],
+    matched_oa_work: dict[str, Any] | None,
+    matched_cr_item: dict[str, Any] | None,
+    client: httpx.Client,
+    timeout: float,
+    oa_rate_limited: bool,
+    is_mock: bool,
+    crossref_calls: int,
+) -> tuple[PublishedUpgradeMatch | None, bool, int]:
+    """Resolve a peer-reviewed published counterpart for a preprint via merged DOI or strict title search."""
+    # Path A: Merged OpenAlex work already fetched in oa_by_doi
+    if lookup_doi and lookup_doi in oa_by_doi:
+        merged_work = oa_by_doi[lookup_doi]
+        cand = _extract_openalex_published_candidate(merged_work)
+        if cand is not None:
+            ref_title_a = entry.title or matched_title
+            if not _is_erratum_title(cand["title"], ref_title_a):
+                if entry.title and len(entry.title.split()) >= 2:
+                    t_sim = compute_title_similarity(entry.title, cand["title"])
+                    title_ok = t_sim >= 0.85
+                else:
+                    t_sim = 1.0
+                    title_ok = True
+
+                entry_surnames = _extract_surnames(entry.authors)
+                if entry_surnames:
+                    a_overlap, auth_ok = compute_author_overlap(entry_surnames, cand["authors"])
+                else:
+                    a_overlap, auth_ok = 1.0, True
+
+                cand_year_a = cand["year"]
+                year_ok = (
+                    entry.year is None
+                    or cand_year_a is None
+                    or (entry.year - 1 <= cand_year_a <= entry.year + 5)
+                )
+
+                if title_ok and auth_ok and year_ok:
+                    return (
+                        PublishedUpgradeMatch(
+                            published_doi=cand["doi"],
+                            published_title=cand["title"],
+                            published_venue=cand["venue"],
+                            published_year=cand["year"],
+                            entry_type=cand["entry_type"],
+                            volume=cand["volume"],
+                            issue=cand["issue"],
+                            pages=cand["pages"],
+                            publisher=cand["publisher"],
+                            title_similarity=round(t_sim, 4),
+                            author_overlap=round(a_overlap, 4),
+                            source="openalex_merged",
+                        ),
+                        oa_rate_limited,
+                        crossref_calls,
+                    )
+
+    # Path B: Unmerged Title Search on OpenAlex -> CrossRef
+    ref_title = (entry.title or matched_title or "").strip()
+    if len(ref_title.split()) < 3:
+        return None, oa_rate_limited, crossref_calls
+
+    ref_surnames = _extract_surnames(entry.authors)
+    if not ref_surnames and lookup_doi and lookup_doi in oa_by_doi:
+        ref_surnames = _extract_surnames(_openalex_author_names(oa_by_doi[lookup_doi]))
+    if not ref_surnames and lookup_doi and lookup_doi in dc_by_doi:
+        ref_surnames = _extract_surnames(dc_by_doi[lookup_doi].get("authors") or [])
+    if not ref_surnames and matched_oa_work is not None:
+        ref_surnames = _extract_surnames(_openalex_author_names(matched_oa_work))
+    if not ref_surnames and matched_cr_item is not None:
+        ref_surnames = _extract_surnames(_crossref_author_names(matched_cr_item))
+    if not ref_surnames:
+        return None, oa_rate_limited, crossref_calls
+
+    ref_year = entry.year if entry.year is not None else matched_year
+
+    def _select_best(
+        candidates: list[dict[str, Any]],
+        source_label: str,
+    ) -> PublishedUpgradeMatch | None:
+        best_match: PublishedUpgradeMatch | None = None
+        best_score = -1.0
+        for cand in candidates:
+            if _is_erratum_title(cand["title"], ref_title):
+                continue
+            t_sim = compute_title_similarity(ref_title, cand["title"])
+            if t_sim < 0.88:
+                continue
+            a_overlap, auth_ok = compute_author_overlap(ref_surnames, cand["authors"])
+            if not auth_ok:
+                continue
+            cand_year = cand["year"]
+            if ref_year is not None and cand_year is not None:
+                if not (ref_year - 1 <= cand_year <= ref_year + 5):
+                    continue
+            score = t_sim + 0.2 * a_overlap
+            if score > best_score:
+                best_score = score
+                best_match = PublishedUpgradeMatch(
+                    published_doi=cand["doi"],
+                    published_title=cand["title"],
+                    published_venue=cand["venue"],
+                    published_year=cand_year,
+                    entry_type=cand["entry_type"],
+                    volume=cand["volume"],
+                    issue=cand["issue"],
+                    pages=cand["pages"],
+                    publisher=cand["publisher"],
+                    title_similarity=round(t_sim, 4),
+                    author_overlap=round(a_overlap, 4),
+                    source=source_label,
+                )
+        return best_match
+
+    # Reuse matched work/item from step 3 if it already represents the published version
+    if matched_oa_work is not None:
+        oa_existing_cand = _extract_openalex_published_candidate(matched_oa_work)
+        if oa_existing_cand is not None:
+            oa_existing_match = _select_best([oa_existing_cand], "openalex_search")
+            if oa_existing_match is not None:
+                return oa_existing_match, oa_rate_limited, crossref_calls
+
+    # B1. Search OpenAlex (per-page=8)
+    if not oa_rate_limited:
+        try:
+            resp = client.get(
+                OPENALEX_WORKS_URL,
+                params=_openalex_params({"search": ref_title, "per-page": 8}),
+                headers=AUDIT_HEADERS,
+                timeout=timeout,
+            )
+            if resp.status_code == 429:
+                oa_rate_limited = True
+            elif resp.status_code == 200:
+                raw_results = resp.json().get("results") or []
+                oa_cands = [
+                    c for w in raw_results
+                    if (c := _extract_openalex_published_candidate(w)) is not None
+                ]
+                oa_best = _select_best(oa_cands, "openalex_search")
+                if oa_best is not None:
+                    return oa_best, oa_rate_limited, crossref_calls
+        except (httpx.HTTPError, ValueError):
+            pass
+
+    if matched_cr_item is not None:
+        cr_existing_cand = _extract_crossref_published_candidate(matched_cr_item)
+        if cr_existing_cand is not None:
+            cr_existing_match = _select_best([cr_existing_cand], "crossref_search")
+            if cr_existing_match is not None:
+                return cr_existing_match, oa_rate_limited, crossref_calls
+
+    # B2. Fallback search CrossRef (rows=8)
+    if crossref_calls > 0 and not is_mock:
+        time.sleep(0.25)
+    crossref_calls += 1
+    cr_resp = _get_with_retry(
+        client,
+        CROSSREF_WORKS_URL,
+        params={"query.title": ref_title, "rows": 8},
+        timeout=timeout,
+        max_attempts=3,
+    )
+    if cr_resp is not None and cr_resp.status_code == 200:
+        try:
+            cr_items = (cr_resp.json().get("message") or {}).get("items") or []
+            cr_cands = [
+                c for it in cr_items
+                if (c := _extract_crossref_published_candidate(it)) is not None
+            ]
+            cr_best = _select_best(cr_cands, "crossref_search")
+            if cr_best is not None:
+                return cr_best, oa_rate_limited, crossref_calls
+        except ValueError:
+            pass
+
+    return None, oa_rate_limited, crossref_calls
+
+
 def audit_citations(
     entries: Sequence[CitationEntry],
     max_entries: int = 35,
     timeout: float = 12.0,
     http_client: httpx.Client | None = None,
+    resolve_preprint_upgrades: bool = True,
 ) -> CitationAuditReport:
     """Verify extracted citations against OpenAlex and CrossRef for existence, metadata, and retractions."""
     total_extracted = len(entries)
@@ -767,6 +1312,8 @@ def audit_citations(
             matched_by_doi = False
             title_sim = 0.0
             hit_rate_limit = False
+            matched_oa_work: dict[str, Any] | None = None
+            matched_cr_item: dict[str, Any] | None = None
 
             # 0. Reuse cached DOI result if identical DOI already resolved in this audit run
             if lookup_doi and lookup_doi in doi_cache:
@@ -810,7 +1357,7 @@ def audit_citations(
             # 2. Fallback to CrossRef DOI lookup (skip 10.48550/* DataCite-only arXiv DOIs)
             if not matched_by_doi and lookup_doi and not lookup_doi.startswith("10.48550/"):
                 if crossref_calls > 0 and not is_mock:
-                    time.sleep(0.15)
+                    time.sleep(0.25)
                 crossref_calls += 1
                 cr_msg, cr_429 = _lookup_crossref_doi(lookup_doi, client, timeout)
                 if cr_429:
@@ -863,6 +1410,7 @@ def audit_citations(
                         oa_rate_limited = True
                 if oa_work is not None and oa_sim >= 0.78:
                     matched_by_title = True
+                    matched_oa_work = oa_work
                     matched_source = "openalex"
                     matched_title = str(oa_work.get("title") or "").strip()
                     matched_doi = normalize_doi(oa_work.get("doi")) or ""
@@ -874,7 +1422,7 @@ def audit_citations(
                     title_sim = oa_sim
                 else:
                     if crossref_calls > 0 and not is_mock:
-                        time.sleep(0.15)
+                        time.sleep(0.25)
                     crossref_calls += 1
                     cr_item, cr_sim, cr_429 = _search_crossref_by_title(
                         entry.title, client, timeout, cited_year=entry.year
@@ -883,6 +1431,7 @@ def audit_citations(
                         hit_rate_limit = True
                     if cr_item is not None and cr_sim >= 0.78:
                         matched_by_title = True
+                        matched_cr_item = cr_item
                         matched_source = "crossref"
                         titles = cr_item.get("title") or []
                         matched_title = str(titles[0] if titles else "").strip()
@@ -912,13 +1461,25 @@ def audit_citations(
                     if (entry.year is not None and matched_year is not None)
                     else 0
                 )
+                is_merged_arxiv_publish = bool(
+                    lookup_doi
+                    and lookup_doi.startswith("10.48550/")
+                    and matched_doi
+                    and matched_doi != lookup_doi
+                    and not matched_doi.startswith("10.48550/")
+                    and (
+                        entry.year is None
+                        or matched_year is None
+                        or (entry.year - 1 <= matched_year <= entry.year + 5)
+                    )
+                )
                 if has_substantive_title and matched_title and effective_sim < 0.55:
                     status = "metadata_mismatch"
                     reason = (
                         f"DOI resolved to a different title (similarity={title_sim:.2f}): "
                         f"cited '{entry.title[:80]}' vs indexed '{matched_title[:80]}'."
                     )
-                elif year_diff >= 2:
+                elif year_diff >= 2 and not is_merged_arxiv_publish:
                     status = "metadata_mismatch"
                     reason = (
                         f"Publication year mismatch for DOI {matched_doi}: "
@@ -955,6 +1516,29 @@ def audit_citations(
                 else:
                     reason = "No reliable OpenAlex, DataCite, or CrossRef match found (possible hallucinated citation or unindexed source)."
 
+            # 5. Preprint-to-published upgrade resolution
+            published_upgrade: PublishedUpgradeMatch | None = None
+            if (
+                resolve_preprint_upgrades
+                and status != "retracted"
+                and _is_preprint_entry(entry, lookup_doi)
+            ):
+                published_upgrade, oa_rate_limited, crossref_calls = _resolve_preprint_upgrade(
+                    entry,
+                    lookup_doi,
+                    matched_title=matched_title,
+                    matched_year=matched_year,
+                    oa_by_doi=oa_by_doi,
+                    dc_by_doi=dc_by_doi,
+                    matched_oa_work=matched_oa_work,
+                    matched_cr_item=matched_cr_item,
+                    client=client,
+                    timeout=timeout,
+                    oa_rate_limited=oa_rate_limited,
+                    is_mock=is_mock,
+                    crossref_calls=crossref_calls,
+                )
+
             items.append(
                 CitationAuditItem(
                     entry=entry,
@@ -966,6 +1550,7 @@ def audit_citations(
                     title_similarity=round(title_sim, 4),
                     is_retracted=is_retracted,
                     reason=reason,
+                    published_upgrade=published_upgrade,
                 )
             )
     finally:
@@ -976,21 +1561,42 @@ def audit_citations(
     retracted_count = sum(1 for it in items if it.status == "retracted")
     mismatch_count = sum(1 for it in items if it.status == "metadata_mismatch")
     unverified_count = sum(1 for it in items if it.status == "unverified")
+    upgradable_count = sum(1 for it in items if it.published_upgrade is not None)
 
     warnings: list[str] = []
+    warnings_en: list[str] = []
     if retracted_count > 0:
         ret_keys = ", ".join(it.entry.key or it.entry.title[:40] for it in items if it.status == "retracted")
         warnings.append(
             f"철회 논문 인용 경고 (Retracted Citation): {retracted_count}건의 철회된 문헌이 탐지되었습니다 ({ret_keys})."
+        )
+        warnings_en.append(
+            f"Retracted Citation Warning: {retracted_count} retracted reference(s) detected ({ret_keys})."
         )
     if mismatch_count > 0:
         mis_keys = ", ".join(it.entry.key or it.entry.title[:40] for it in items if it.status == "metadata_mismatch")
         warnings.append(
             f"서지 메타데이터 불일치 경고: {mismatch_count}건의 인용에서 DOI/제목/연도 불일치가 발견되었습니다 ({mis_keys})."
         )
+        warnings_en.append(
+            f"Metadata Mismatch Warning: {mismatch_count} citation(s) have conflicting DOI/title/year metadata ({mis_keys})."
+        )
     if unverified_count > 0:
         warnings.append(
             f"미검증 인용 경고: {unverified_count}건의 인용이 OpenAlex/CrossRef에서 확인되지 않았습니다 (환각 인용 또는 미색인 문헌 여부 확인 필요)."
+        )
+        warnings_en.append(
+            f"Unverified Citation Warning: {unverified_count} citation(s) could not be verified across OpenAlex/DataCite/CrossRef."
+        )
+    if upgradable_count > 0:
+        upg_keys = ", ".join(
+            it.entry.key or it.entry.title[:40] for it in items if it.published_upgrade is not None
+        )
+        warnings.append(
+            f"프리프린트 출판본 업그레이드 가능 (Preprint Upgrade Available): {upgradable_count}건의 프리프린트 인용에 정식 출판본이 확인되었습니다 ({upg_keys})."
+        )
+        warnings_en.append(
+            f"Preprint Upgrade Available: {upgradable_count} preprint citation(s) have confirmed peer-reviewed published versions ({upg_keys})."
         )
 
     return CitationAuditReport(
@@ -1001,6 +1607,257 @@ def audit_citations(
         metadata_mismatch_count=mismatch_count,
         unverified_count=unverified_count,
         skipped_count=skipped_count,
+        upgradable_count=upgradable_count,
         items=items,
         warnings=warnings,
+        warnings_en=warnings_en,
     )
+
+
+def _parse_bibtex_fields_ordered(fields_str: str) -> list[tuple[str, str, str, str]]:
+    """Parse BibTeX fields in order, returning (orig_name, lower_name, raw_literal, inner_val)."""
+    ordered: list[tuple[str, str, str, str]] = []
+    i = 0
+    n = len(fields_str)
+    while i < n:
+        while i < n and fields_str[i] in " \t\r\n,":
+            i += 1
+        if i >= n:
+            break
+        name_start = i
+        while i < n and (fields_str[i].isalnum() or fields_str[i] in "_-"):
+            i += 1
+        orig_name = fields_str[name_start:i].strip()
+        lower_name = orig_name.lower()
+        while i < n and fields_str[i] in " \t\r\n":
+            i += 1
+        if i >= n or fields_str[i] != "=":
+            while i < n and fields_str[i] != ",":
+                i += 1
+            continue
+        i += 1  # skip '='
+        while i < n and fields_str[i] in " \t\r\n":
+            i += 1
+        if i >= n:
+            break
+
+        val_lit_start = i
+        if fields_str[i] == "{":
+            depth = 1
+            val_start = i + 1
+            i += 1
+            while i < n and depth > 0:
+                if fields_str[i] == "{" and not _is_escaped_bs(fields_str, i):
+                    depth += 1
+                elif fields_str[i] == "}" and not _is_escaped_bs(fields_str, i):
+                    depth -= 1
+                i += 1
+            inner_val = fields_str[val_start : i - 1].strip()
+            raw_literal = fields_str[val_lit_start:i].strip()
+        elif fields_str[i] == '"':
+            q_depth = 0
+            val_start = i + 1
+            i += 1
+            while i < n:
+                ch = fields_str[i]
+                if ch == "{" and not _is_escaped_bs(fields_str, i):
+                    q_depth += 1
+                elif ch == "}" and not _is_escaped_bs(fields_str, i):
+                    q_depth = max(0, q_depth - 1)
+                elif ch == '"' and q_depth == 0 and not _is_escaped_bs(fields_str, i):
+                    break
+                i += 1
+            inner_val = fields_str[val_start:i].strip()
+            if i < n:
+                i += 1
+            raw_literal = fields_str[val_lit_start:i].strip()
+        else:
+            val_start = i
+            while i < n and fields_str[i] not in ",\r\n}":
+                i += 1
+            inner_val = fields_str[val_start:i].strip()
+            raw_literal = inner_val
+
+        if orig_name:
+            ordered.append((orig_name, lower_name, raw_literal, inner_val))
+    return ordered
+
+
+def _patch_bibtex_entry(
+    raw_entry: str,
+    entry_type: str,
+    open_ch: str,
+    close_ch: str,
+    cite_key: str,
+    fields_str: str,
+    entry: CitationEntry,
+    upgrade: PublishedUpgradeMatch,
+) -> str:
+    """Construct a deterministically upgraded BibTeX entry preserving cite_key and untouched field literals."""
+    parsed_fields = _parse_bibtex_fields_ordered(fields_str)
+
+    # Detect indentation style from existing entry
+    indent = "  "
+    for ln in fields_str.splitlines():
+        m_ind = re.match(r"^([ \t]+)[A-Za-z]", ln)
+        if m_ind:
+            indent = m_ind.group(1)
+            break
+
+    new_type = upgrade.entry_type
+    venue_field = "booktitle" if new_type == "inproceedings" else "journal"
+    drop_venue_field = "journal" if new_type == "inproceedings" else "booktitle"
+
+    # Prepare updated field map
+    updates: dict[str, str] = {}
+    if upgrade.published_venue:
+        updates[venue_field] = f"{{{upgrade.published_venue}}}"
+    if upgrade.published_year is not None:
+        updates["year"] = f"{{{upgrade.published_year}}}"
+    if upgrade.volume:
+        updates["volume"] = f"{{{upgrade.volume}}}"
+    if upgrade.issue:
+        updates["number"] = f"{{{upgrade.issue}}}"
+    if upgrade.pages:
+        updates["pages"] = f"{{{upgrade.pages}}}"
+    if upgrade.publisher:
+        updates["publisher"] = f"{{{upgrade.publisher}}}"
+    updates["doi"] = f"{{{upgrade.published_doi}}}"
+
+    out_fields: list[tuple[str, str]] = []
+    seen_lower: set[str] = set()
+    has_eprint = any(low == "eprint" for _, low, _, _ in parsed_fields)
+    has_archiveprefix = any(low == "archiveprefix" for _, low, _, _ in parsed_fields)
+
+    for orig_name, low, raw_lit, inner_val in parsed_fields:
+        if low == drop_venue_field:
+            # Replace removed venue field in place with the new venue field if not emitted yet
+            if venue_field in updates and venue_field not in seen_lower:
+                out_fields.append((venue_field, updates[venue_field]))
+                seen_lower.add(venue_field)
+            continue
+        if low in seen_lower:
+            continue
+        if low == "howpublished":
+            cleaned_hp = _clean_latex_text(inner_val).lower()
+            if "arxiv" in cleaned_hp:
+                continue
+        if low == "url":
+            if "arxiv.org" in inner_val.lower():
+                out_fields.append((orig_name, f"{{https://doi.org/{upgrade.published_doi}}}"))
+                seen_lower.add(low)
+                continue
+        if low in updates:
+            out_fields.append((orig_name, updates[low]))
+            seen_lower.add(low)
+            continue
+        out_fields.append((orig_name, raw_lit))
+        seen_lower.add(low)
+
+    # Append any new fields not already updated in place
+    append_order = [venue_field, "year", "volume", "number", "pages", "publisher", "doi"]
+    for fname in append_order:
+        if fname in updates and fname not in seen_lower:
+            out_fields.append((fname, updates[fname]))
+            seen_lower.add(fname)
+
+    # Preserve arXiv provenance in eprint / archiveprefix
+    if entry.arxiv_id and not has_eprint:
+        out_fields.append(("eprint", f"{{{entry.arxiv_id}}}"))
+        seen_lower.add("eprint")
+        if not has_archiveprefix:
+            out_fields.append(("archiveprefix", "{arXiv}"))
+            seen_lower.add("archiveprefix")
+
+    field_lines = [f"{indent}{fname} = {fval}" for fname, fval in out_fields]
+    joined_fields = ",\n".join(field_lines)
+    return f"@{new_type}{open_ch}{cite_key},\n{joined_fields}\n{close_ch}"
+
+
+def upgrade_bibtex_text(
+    bibtex_text: str,
+    audit_report: CitationAuditReport,
+) -> tuple[str, list[BibtexUpgradeDiff]]:
+    """Patch only upgradable preprint entries in a BibTeX string while keeping all other bytes identical."""
+    if not bibtex_text or "@" not in bibtex_text:
+        return bibtex_text, []
+
+    upgrade_by_key: dict[str, tuple[CitationEntry, PublishedUpgradeMatch]] = {
+        it.entry.key: (it.entry, it.published_upgrade)
+        for it in audit_report.items
+        if it.entry.key and it.published_upgrade is not None
+    }
+    if not upgrade_by_key:
+        return bibtex_text, []
+
+    out_parts: list[str] = []
+    diffs: list[BibtexUpgradeDiff] = []
+    last_copied = 0
+
+    for at_idx, cursor, entry_type, open_ch, close_ch, body_start in _iter_bibtex_entry_spans(bibtex_text):
+        raw_entry = bibtex_text[at_idx:cursor]
+        body = bibtex_text[body_start : cursor - 1]
+
+        if entry_type in ("comment", "preamble", "string"):
+            continue
+
+        comma_idx = body.find(",")
+        if comma_idx == -1:
+            continue
+        cite_key = body[:comma_idx].strip()
+        if cite_key not in upgrade_by_key:
+            continue
+
+        entry, upgrade = upgrade_by_key[cite_key]
+        fields_str = body[comma_idx + 1 :]
+        after_bib = _patch_bibtex_entry(
+            raw_entry=raw_entry,
+            entry_type=entry_type,
+            open_ch=open_ch,
+            close_ch=close_ch,
+            cite_key=cite_key,
+            fields_str=fields_str,
+            entry=entry,
+            upgrade=upgrade,
+        )
+
+        out_parts.append(bibtex_text[last_copied:at_idx])
+        out_parts.append(after_bib)
+        last_copied = cursor
+
+        diffs.append(
+            BibtexUpgradeDiff(
+                key=cite_key,
+                old_entry_type=entry_type,
+                new_entry_type=upgrade.entry_type,
+                arxiv_id=entry.arxiv_id or "",
+                published_doi=upgrade.published_doi,
+                published_venue=upgrade.published_venue,
+                published_year=upgrade.published_year,
+                before_bib=raw_entry,
+                after_bib=after_bib,
+            )
+        )
+
+    out_parts.append(bibtex_text[last_copied:])
+    return "".join(out_parts), diffs
+
+
+def audit_and_upgrade_bibtex(
+    bibtex_text: str,
+    *,
+    max_entries: int = 100,
+    timeout: float = 12.0,
+    http_client: httpx.Client | None = None,
+) -> tuple[str, list[BibtexUpgradeDiff], CitationAuditReport]:
+    """Parse, audit, resolve published upgrades, and deterministically patch a BibTeX bibliography."""
+    entries = parse_bibtex_entries(bibtex_text)
+    report = audit_citations(
+        entries,
+        max_entries=max_entries,
+        timeout=timeout,
+        http_client=http_client,
+        resolve_preprint_upgrades=True,
+    )
+    upgraded_bib, diffs = upgrade_bibtex_text(bibtex_text, report)
+    return upgraded_bib, diffs, report

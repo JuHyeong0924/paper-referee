@@ -48,6 +48,7 @@ class ReviewState(TypedDict, total=False):
     registry: VenueRegistry
     check_urls: bool
     check_citations: bool
+    check_tables: bool
     max_citations: int
     http_client: httpx.Client | None
     harness_report: HarnessReport
@@ -270,12 +271,36 @@ def format_shared_context(
     lines.append(
         f"Citation & Retraction Audit: extracted={ca.total_extracted}, checked={ca.total_checked}, "
         f"verified={ca.verified_count}, retracted={ca.retracted_count}, "
-        f"metadata_mismatch={ca.metadata_mismatch_count}, unverified={ca.unverified_count}"
+        f"metadata_mismatch={ca.metadata_mismatch_count}, unverified={ca.unverified_count}, "
+        f"upgradable={ca.upgradable_count}"
     )
     flagged_citations = [it for it in ca.items if it.status != "verified"][:8]
     for it in flagged_citations:
         lines.append(
             f"  - [{it.status.upper()}] {it.entry.key or it.entry.title[:50]}: {it.reason}"
+        )
+    upgradable_citations = [it for it in ca.items if it.published_upgrade is not None][:8]
+    for it in upgradable_citations:
+        up = it.published_upgrade
+        if up is not None:
+            lines.append(
+                f"  - [UPGRADABLE PREPRINT] {it.entry.key or it.entry.title[:50]} -> "
+                f"{up.published_venue} ({up.published_year or '?'}, DOI: {up.published_doi})"
+            )
+
+    ta = harness.table_audit
+    lines.append(
+        f"Table & Statistical Consistency Audit: source={ta.source_type}, "
+        f"format_limited={ta.format_limited}, tables_parsed={ta.tables_parsed}, "
+        f"tables_audited={ta.tables_audited}, issues={ta.issue_count} "
+        f"(bold={ta.bold_mismatch_count}, underline={ta.underline_mismatch_count}, "
+        f"missing_dispersion={ta.missing_dispersion_count}, "
+        f"impossible_sig={ta.impossible_significance_count}, "
+        f"text_table={ta.text_table_mismatch_count})"
+    )
+    for iss in ta.issues[:10]:
+        lines.append(
+            f"  - [{iss.severity.upper()}][{iss.issue_type}] {iss.table_id}: {iss.detail_en}"
         )
 
     if harness.warnings:
@@ -467,15 +492,18 @@ def build_review_graph(
             venue,
             check_urls=state.get("check_urls", True),
             check_citations=state.get("check_citations", True),
+            check_tables=state.get("check_tables", True),
             max_citations=state.get("max_citations", 35),
             http_client=state.get("http_client"),
         )
         ca = harness.citation_audit
+        ta = harness.table_audit
         logs = list(state.get("trace_log", []))
         logs.append(
             f"[Harness] 검증 완료 ({harness.source_type}, 초록 {harness.abstract_word_count:,}/{harness.abstract_max_words:,}단어, "
             f"본문 {harness.body_word_count:,}단어 [{harness.word_count_status}], "
-            f"인용 감사 checked={ca.total_checked}/retracted={ca.retracted_count}/mismatch={ca.metadata_mismatch_count}/unverified={ca.unverified_count}, "
+            f"인용 감사 checked={ca.total_checked}/retracted={ca.retracted_count}/mismatch={ca.metadata_mismatch_count}/unverified={ca.unverified_count}/upgradable={ca.upgradable_count}, "
+            f"표 감사 parsed={ta.tables_parsed}/issues={ta.issue_count}, "
             f"외부 링크 {len(harness.external_urls)}건, 경고 {len(harness.warnings)}건)"
         )
         return {
@@ -773,6 +801,7 @@ def run_stage1_screening(
     *,
     check_urls: bool = True,
     check_citations: bool = True,
+    check_tables: bool = True,
     max_citations: int = 35,
     http_client: httpx.Client | None = None,
     eval_fn: Callable[..., dict[str, Any]] | None = None,
@@ -788,6 +817,7 @@ def run_stage1_screening(
             "registry": registry,
             "check_urls": check_urls,
             "check_citations": check_citations,
+            "check_tables": check_tables,
             "max_citations": max_citations,
             "http_client": http_client,
         }
@@ -883,6 +913,7 @@ def stream_stage2_review(
 
     harness = stage1_report.harness_report
     ca = harness.citation_audit
+    ta = harness.table_audit
     scorecard_summary = {
         "venue": venue.name,
         "detected_domain": (
@@ -940,11 +971,27 @@ def stream_stage2_review(
                 "retracted": ca.retracted_count,
                 "metadata_mismatch": ca.metadata_mismatch_count,
                 "unverified": ca.unverified_count,
+                "upgradable": ca.upgradable_count,
                 "flagged": [
                     {"key": it.entry.key, "status": it.status, "title": it.entry.title, "reason": it.reason}
                     for it in ca.items
                     if it.status != "verified"
                 ][:8],
+            },
+            "table_audit": {
+                "format_limited": ta.format_limited,
+                "tables_parsed": ta.tables_parsed,
+                "tables_audited": ta.tables_audited,
+                "issue_count": ta.issue_count,
+                "issues": [
+                    {
+                        "table_id": iss.table_id,
+                        "issue_type": iss.issue_type,
+                        "severity": iss.severity,
+                        "detail": iss.detail_en if is_en else iss.detail_ko,
+                    }
+                    for iss in ta.issues[:10]
+                ],
             },
             "warnings": harness.warnings,
         },

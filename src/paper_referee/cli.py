@@ -1,4 +1,4 @@
-"""Command-line interface for Paper Referee (`serve`, `audit`, `add-venue`, `review`)."""
+"""Command-line interface for Paper Referee (`serve`, `audit`, `upgrade-bib`, `add-venue`, `review`)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,14 @@ from pathlib import Path
 import sys
 from typing import Sequence
 
-from .exporter import export_review_markdown, format_citation_audit_markdown
+from .citations import audit_and_upgrade_bibtex, upgrade_bibtex_text
+from .exporter import (
+    _WORD_STATUS_EN,
+    export_review_markdown,
+    format_citation_audit_markdown,
+    format_harness_warnings_en,
+    format_table_audit_markdown,
+)
 from .harness import inspect_manuscript_harness, load_manuscript
 from .models import ProviderConfig
 from .providers import PROVIDER_CATALOG
@@ -55,30 +62,51 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         venue,
         check_urls=not args.no_urls,
         check_citations=not args.no_citations,
+        check_tables=not args.no_tables,
         max_citations=args.max_citations,
     )
 
     ca = report.citation_audit
+    ta = report.table_audit
+    is_en = str(args.lang or "").strip().lower().startswith("en")
+    wc_status = _WORD_STATUS_EN.get(report.word_count_status, report.word_count_status) if is_en else report.word_count_status
+    display_warnings = format_harness_warnings_en(report) if is_en else list(report.warnings)
+
     summary_lines = [
         f"Title: {report.extracted_title}",
         f"Source: {report.source_type} ({bundle.filename or bundle.arxiv_id})",
         f"Target Venue: {venue.name}",
         f"Abstract Words: {report.abstract_word_count} / max {report.abstract_max_words} (exceeded={report.abstract_exceeded})",
-        f"Body Words: {report.body_word_count} (recommended {report.recommended_word_range[0]}-{report.recommended_word_range[1]}, status={report.word_count_status})",
+        f"Body Words: {report.body_word_count} (recommended {report.recommended_word_range[0]}-{report.recommended_word_range[1]}, status={wc_status})",
         f"Total Words: {report.total_word_count} | Pages: {report.page_count} | Size: {report.file_size_mb} MB",
         f"Unreferenced LaTeX Labels: {len(report.unreferenced_labels)} ({', '.join(report.unreferenced_labels) or 'none'})",
         f"External URLs: {len(report.external_urls)}",
         (
             f"Citation Audit: extracted={ca.total_extracted}, checked={ca.total_checked}, "
             f"verified={ca.verified_count}, retracted={ca.retracted_count}, "
-            f"metadata_mismatch={ca.metadata_mismatch_count}, unverified={ca.unverified_count}"
+            f"metadata_mismatch={ca.metadata_mismatch_count}, unverified={ca.unverified_count}, "
+            f"upgradable={ca.upgradable_count}"
         ),
-        f"Warnings: {len(report.warnings)}",
+        (
+            f"Table Audit: parsed={ta.tables_parsed}, audited={ta.tables_audited}, "
+            f"issues={ta.issue_count} (format_limited={ta.format_limited})"
+        ),
+        f"Warnings: {len(display_warnings)}",
     ]
-    for w in report.warnings:
+    for w in display_warnings:
         summary_lines.append(f"  - {w}")
 
     print("\n".join(summary_lines))
+
+    if args.upgrade_bib:
+        up_out = Path(args.upgrade_bib)
+        if not bundle.bibtex_text:
+            print("Warning: No BibTeX content loaded; skipping `--upgrade-bib` output.", file=sys.stderr)
+        else:
+            upgraded_bib, diffs = upgrade_bibtex_text(bundle.bibtex_text, ca)
+            up_out.parent.mkdir(parents=True, exist_ok=True)
+            up_out.write_text(upgraded_bib, encoding="utf-8")
+            print(f"Upgraded {len(diffs)} BibTeX entr{'y' if len(diffs) == 1 else 'ies'} -> {up_out}")
 
     if args.out:
         out_path = Path(args.out)
@@ -94,10 +122,55 @@ def _cmd_audit(args: argparse.Namespace) -> int:
                     f"# Manuscript Harness & Citation Audit ({venue.name})",
                     "\n".join(f"- {ln}" for ln in summary_lines if not ln.startswith("  -")),
                     format_citation_audit_markdown(ca, lang=args.lang),
+                    format_table_audit_markdown(ta, lang=args.lang),
                 ]
             )
             out_path.write_text(md_content + "\n", encoding="utf-8")
         print(f"Saved audit report to {out_path}")
+    return 0
+
+
+def _cmd_upgrade_bib(args: argparse.Namespace) -> int:
+    bib_path = Path(args.bib_path)
+    if not bib_path.is_file():
+        print(f"Error: BibTeX file not found: {bib_path}", file=sys.stderr)
+        return 2
+
+    raw_bib = bib_path.read_text(encoding="utf-8", errors="replace")
+    upgraded_bib, diffs, audit_report = audit_and_upgrade_bibtex(
+        raw_bib,
+        max_entries=args.max_citations,
+    )
+
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(upgraded_bib, encoding="utf-8")
+        print(
+            f"Checked {audit_report.total_checked} entries | "
+            f"Upgraded {len(diffs)} preprint(s) -> {out_path}"
+        )
+        for d in diffs:
+            print(
+                f"  - [{d.key}] @{d.old_entry_type} -> @{d.new_entry_type} | "
+                f"{d.published_venue} ({d.published_year or '?'}) | DOI: {d.published_doi}"
+            )
+    else:
+        print(upgraded_bib)
+
+    if args.json:
+        json_path = Path(args.json)
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "source": str(bib_path),
+            "total_extracted": audit_report.total_extracted,
+            "total_checked": audit_report.total_checked,
+            "upgraded_count": len(diffs),
+            "diffs": [d.model_dump() for d in diffs],
+            "citation_audit": audit_report.model_dump(),
+        }
+        json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Saved upgrade diff JSON to {json_path}", file=sys.stderr if not args.out else sys.stdout)
     return 0
 
 
@@ -207,7 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.set_defaults(func=_cmd_serve)
 
     # audit
-    p_audit = sub.add_parser("audit", help="Run deterministic harness + citation/retraction audit.")
+    p_audit = sub.add_parser("audit", help="Run deterministic harness + citation/retraction + table audit.")
     p_audit.add_argument("input", nargs="?", help="Path to local .pdf, .tex, or .md manuscript.")
     p_audit.add_argument("--arxiv", help="arXiv paper ID or URL (e.g., 2305.10601).")
     p_audit.add_argument("--bib", help="Optional path to BibTeX (.bib) file.")
@@ -215,7 +288,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--custom-store", default=None, help="Optional custom venues JSON store path.")
     p_audit.add_argument("--no-urls", action="store_true", help="Skip external URL reachability checks.")
     p_audit.add_argument("--no-citations", action="store_true", help="Skip OpenAlex/CrossRef citation checks.")
+    p_audit.add_argument("--no-tables", action="store_true", help="Skip deterministic table & statistical audit.")
     p_audit.add_argument("--max-citations", type=int, default=35)
+    p_audit.add_argument(
+        "--upgrade-bib",
+        default=None,
+        help="Optional output .bib path to write deterministically upgraded preprint citations.",
+    )
     p_audit.add_argument(
         "--lang",
         choices=("en", "ko"),
@@ -224,6 +303,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_audit.add_argument("--out", help="Optional output path (.json or .md).")
     p_audit.set_defaults(func=_cmd_audit)
+
+    # upgrade-bib
+    p_up = sub.add_parser(
+        "upgrade-bib",
+        help="Upgrade arXiv/preprint BibTeX entries to confirmed peer-reviewed published versions.",
+    )
+    p_up.add_argument("bib_path", help="Path to input BibTeX (.bib) file.")
+    p_up.add_argument("--out", default=None, help="Optional output .bib path (prints to stdout if omitted).")
+    p_up.add_argument("--max-citations", type=int, default=100)
+    p_up.add_argument("--json", default=None, help="Optional path to save upgrade diffs and audit JSON.")
+    p_up.set_defaults(func=_cmd_upgrade_bib)
 
     # add-venue
     p_add = sub.add_parser("add-venue", help="Synthesize and register a custom journal with 4 bespoke personas.")

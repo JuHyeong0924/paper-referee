@@ -18,8 +18,10 @@ from .models import (
     HarnessReport,
     ManuscriptBundle,
     ManuscriptSourceType,
+    TableAuditReport,
     VenueSpec,
 )
+from .tables import audit_manuscript_tables
 
 MAX_PDF_SIZE_MB = 50.0
 HARNESS_HEADERS = {"User-Agent": "PaperRefereeHarness/1.0 (+https://openalex.org)"}
@@ -723,6 +725,7 @@ def inspect_manuscript_harness(
     *,
     check_urls: bool = True,
     check_citations: bool = True,
+    check_tables: bool = True,
     max_citations: int = 35,
     http_client: httpx.Client | None = None,
 ) -> HarnessReport:
@@ -773,6 +776,15 @@ def inspect_manuscript_harness(
             skipped_count=len(bundle.citations),
         )
 
+    # Deterministic table & statistical consistency audit
+    if check_tables:
+        table_audit = audit_manuscript_tables(bundle)
+    else:
+        table_audit = TableAuditReport(
+            source_type=bundle.source_type,
+            format_limited=bundle.source_type in ("pdf", "arxiv"),
+        )
+
     warnings: list[str] = []
     if abstract_exceeded:
         warnings.append(
@@ -792,6 +804,7 @@ def inspect_manuscript_harness(
         if "정상" not in st:
             warnings.append(f"외부 링크 경고: 본문 링크({u}) 상태가 {st}입니다.")
     warnings.extend(citation_audit.warnings)
+    warnings.extend(table_audit.warnings)
 
     return HarnessReport(
         valid_input=True,
@@ -813,5 +826,6 @@ def inspect_manuscript_harness(
         external_urls=external_urls,
         external_url_status=url_status,
         citation_audit=citation_audit,
+        table_audit=table_audit,
         warnings=warnings,
     )

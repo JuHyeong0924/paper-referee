@@ -871,6 +871,13 @@ button:disabled {
 }
 
 /* Citation Audit Table */
+.cite-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .cite-summary-line {
   font-family: var(--mono);
   font-size: 12px;
@@ -883,7 +890,120 @@ button:disabled {
 .cite-cnt-ok { color: var(--ok); }
 .cite-cnt-err { color: var(--err); font-weight: 600; }
 .cite-cnt-warn { color: var(--warn); font-weight: 600; }
+.cite-cnt-info { color: var(--ink); font-weight: 600; }
 .cite-cnt-muted { color: var(--muted); }
+
+.cite-upgrade-note {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11.2px;
+  color: var(--ok);
+}
+
+.bib-upgrade-box {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.bib-upgrade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.bib-diff-list {
+  display: grid;
+  gap: 10px;
+}
+
+.bib-diff-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.bib-diff-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.bib-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 820px) {
+  .bib-diff-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bib-diff-pre {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11.2px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bib-diff-before {
+  background: var(--err-row);
+  color: var(--ink-secondary);
+}
+
+.bib-diff-after {
+  background: #f0fdf4;
+  color: var(--ink);
+}
+
+/* Table & Statistical Consistency Audit */
+.table-audit-note {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
+.tbl-row-err {
+  background: var(--err-row);
+}
+
+.tbl-row-warn {
+  background: var(--warn-row);
+}
+
+.sev-label {
+  font-family: var(--mono);
+  font-size: 11.2px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sev-label.error { color: var(--err); }
+.sev-label.warning { color: var(--warn); }
 
 .warn-banner {
   margin-bottom: 10px;

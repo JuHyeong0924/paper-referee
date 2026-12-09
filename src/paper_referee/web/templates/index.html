@@ -263,10 +263,25 @@
       <div id="citationAuditBox" class="sheet-block">
         <div class="block-head">
           <h3 data-i18n="sec_citation_audit">참고문헌 검증 및 철회 감사</h3>
-          <div id="citationBadges" class="cite-summary-line num"></div>
+          <div class="cite-head-right">
+            <div id="citationBadges" class="cite-summary-line num"></div>
+            <button id="upgradeBibBtn" class="btn-outline btn-xs hidden" type="button" data-i18n="btn_upgrade_bib">BibTeX 업그레이드</button>
+          </div>
         </div>
         <div id="citationWarnings" class="warn-banner hidden"></div>
+        <div id="bibUpgradeDiffBox" class="bib-upgrade-box hidden"></div>
         <div id="citationTableWrap" class="table-wrap"></div>
+      </div>
+
+      <!-- Table & Statistical Consistency Audit -->
+      <div id="tableAuditBox" class="sheet-block">
+        <div class="block-head">
+          <h3 data-i18n="sec_table_audit">표·통계 일관성 감사</h3>
+          <div id="tableAuditBadges" class="cite-summary-line num"></div>
+        </div>
+        <div id="tableAuditNote" class="table-audit-note hidden"></div>
+        <div id="tableAuditWarnings" class="warn-banner hidden"></div>
+        <div id="tableAuditWrap" class="table-wrap"></div>
       </div>
 
       <!-- 4-Reviewer Panel -->

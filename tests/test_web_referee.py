@@ -10,6 +10,8 @@ import time
 import unittest
 from unittest import mock
 
+import httpx
+
 from paper_referee import ReviewerPersona, VenueRegistry, VenueSpec
 from paper_referee.web import create_app
 
@@ -55,6 +57,9 @@ class TestWebReferee(unittest.TestCase):
             self.assertEqual(res_home.status_code, 200)
             html = res_home.get_data(as_text=True)
             self.assertIn('id="citationAuditBox"', html)
+            self.assertIn('id="tableAuditBox"', html)
+            self.assertIn('id="upgradeBibBtn"', html)
+            self.assertIn('id="bibUpgradeDiffBox"', html)
             self.assertIn('id="arxivRecBox"', html)
             self.assertIn('class="lang-switch"', html)
             self.assertIn('data-lang="en"', html)
@@ -255,6 +260,185 @@ class TestWebReferee(unittest.TestCase):
             self.assertIn("# Paper Referee 심사 리포트", md_ko)
             self.assertIn("## Stage 2 심층 분석", md_ko)
 
+    def test_01b_web_upgrade_bibtex_table_audit_and_en_zero_hangul_export(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            custom_store = Path(tmpdir) / "custom_venues.json"
+            app = create_app(custom_store_path=custom_store)
+            client = app.test_client()
+
+            tex_bytes = (
+                r"\documentclass{article}" "\n"
+                r"\title{Web Table Audit and Preprint Upgrade Verification}" "\n"
+                r"\begin{document}" "\n"
+                r"\begin{abstract}Testing table consistency and BibTeX upgrading via Flask.\end{abstract}" "\n"
+                r"\section{Experiments}" "\n"
+                r"We train across 3 random seeds. Using a Wilcoxon signed-rank test across 3 seeds, "
+                r"our gain is statistically significant ($p < 0.05$). "
+                r"In Table~\ref{tab:web}, our method achieves 92.3\% accuracy \cite{he2015resnet}." "\n"
+                r"\begin{table}[h]" "\n"
+                r"\caption{Benchmark table.}" "\n"
+                r"\label{tab:web}" "\n"
+                r"\begin{tabular}{lc}" "\n"
+                r"\toprule" "\n"
+                r"Method & Acc ($\uparrow$) \\" "\n"
+                r"\midrule" "\n"
+                r"Base A & \textbf{81.0} \\" "\n"
+                r"Base B & 83.2 \\" "\n"
+                r"Ours & 85.4 \\" "\n"
+                r"\bottomrule" "\n"
+                r"\end{tabular}" "\n"
+                r"\end{table}" "\n"
+                r"\end{document}" "\n"
+            ).encode("utf-8")
+            bib_bytes = (
+                "@misc{he2015resnet,\n"
+                "  title={{Deep Residual Learning for Image Recognition}},\n"
+                "  author={He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},\n"
+                "  year={2015},\n"
+                "  howpublished={arXiv preprint arXiv:1512.03385}\n"
+                "}\n"
+            ).encode("utf-8")
+
+            res_up = client.post(
+                "/api/upload_manuscript",
+                data={
+                    "file": (io.BytesIO(tex_bytes), "table_paper.tex"),
+                    "bib_file": (io.BytesIO(bib_bytes), "refs.bib"),
+                },
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(res_up.status_code, 200)
+
+            def fake_eval(bundle, questions, config, **_kwargs):
+                return _make_mock_stage1_answers(questions)
+
+            def mock_oa_handler(req: httpx.Request) -> httpx.Response:
+                url = str(req.url)
+                if "api.openalex.org/works" in url and "filter=" in url:
+                    return httpx.Response(
+                        200,
+                        json={
+                            "results": [
+                                {
+                                    "doi": "https://doi.org/10.48550/arxiv.1512.03385",
+                                    "title": "Deep Residual Learning for Image Recognition",
+                                    "publication_year": 2015,
+                                    "type": "preprint",
+                                    "is_retracted": False,
+                                    "ids": {"arxiv": "https://arxiv.org/abs/1512.03385"},
+                                    "primary_location": {"source": {"display_name": "arXiv", "type": "repository"}},
+                                    "authorships": [
+                                        {"author": {"display_name": "Kaiming He"}},
+                                        {"author": {"display_name": "Xiangyu Zhang"}},
+                                        {"author": {"display_name": "Shaoqing Ren"}},
+                                        {"author": {"display_name": "Jian Sun"}},
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                if "api.openalex.org/works" in url and "search=" in url:
+                    return httpx.Response(
+                        200,
+                        json={
+                            "results": [
+                                {
+                                    "doi": "https://doi.org/10.1109/cvpr.2016.90",
+                                    "title": "Deep Residual Learning for Image Recognition",
+                                    "publication_year": 2016,
+                                    "type": "conference-paper",
+                                    "is_retracted": False,
+                                    "primary_location": {
+                                        "source": {
+                                            "display_name": "IEEE Conference on Computer Vision and Pattern Recognition (CVPR)",
+                                            "host_organization_name": "IEEE",
+                                            "type": "conference",
+                                        }
+                                    },
+                                    "biblio": {"volume": "2016", "first_page": "770", "last_page": "778"},
+                                    "authorships": [
+                                        {"author": {"display_name": "Kaiming He"}},
+                                        {"author": {"display_name": "Xiangyu Zhang"}},
+                                        {"author": {"display_name": "Shaoqing Ren"}},
+                                        {"author": {"display_name": "Jian Sun"}},
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                return httpx.Response(404, json={})
+
+            real_client = httpx.Client(transport=httpx.MockTransport(mock_oa_handler))
+            orig_audit = __import__("paper_referee.harness", fromlist=["audit_citations"]).audit_citations
+
+            def mocked_audit(entries, **kwargs):
+                kwargs["http_client"] = real_client
+                return orig_audit(entries, **kwargs)
+
+            with (
+                mock.patch("paper_referee.workflow.evaluate_stage1_questions", side_effect=fake_eval),
+                mock.patch("paper_referee.harness.audit_citations", side_effect=mocked_audit),
+            ):
+                res_s1 = client.post(
+                    "/api/stage1",
+                    json={
+                        "venue_key": "neurips_icml",
+                        "provider": "gemini",
+                        "stage1_model": "gemini-decision-1",
+                        "check_urls": False,
+                        "check_citations": True,
+                    },
+                )
+            self.assertEqual(res_s1.status_code, 200)
+            rep = res_s1.get_json()["report"]
+            h = rep["harness_report"]
+            self.assertEqual(h["citation_audit"]["upgradable_count"], 1)
+            self.assertTrue(h["citation_audit"]["warnings_en"])
+            for w_en in h["citation_audit"]["warnings_en"]:
+                self.assertNotRegex(w_en, r"[\uac00-\ud7a3]")
+            ta = h["table_audit"]
+            self.assertEqual(ta["tables_parsed"], 1)
+            self.assertEqual(ta["bold_mismatch_count"], 1)
+            self.assertEqual(ta["impossible_significance_count"], 1)
+            self.assertEqual(ta["text_table_mismatch_count"], 1)
+
+            # POST /api/upgrade_bibtex reusing session audit (no external network call needed)
+            with mock.patch(
+                "paper_referee.web.app.audit_and_upgrade_bibtex",
+                side_effect=AssertionError("Should reuse session citation_audit without re-auditing"),
+            ):
+                res_bib = client.post("/api/upgrade_bibtex", json={})
+            self.assertEqual(res_bib.status_code, 200)
+            bib_data = res_bib.get_json()
+            self.assertTrue(bib_data["ok"])
+            self.assertTrue(bib_data["reused_session_audit"])
+            self.assertEqual(bib_data["upgraded_count"], 1)
+            self.assertIn("@inproceedings{he2015resnet,", bib_data["upgraded_bibtex"])
+            self.assertIn("10.1109/cvpr.2016.90", bib_data["upgraded_bibtex"])
+
+            # Verify lang="en" export has ZERO Hangul with both upgradable citations and table audit issues
+            res_exp_en = client.post("/api/export_markdown", json={"lang": "en"})
+            self.assertEqual(res_exp_en.status_code, 200)
+            md_en = res_exp_en.get_data(as_text=True)
+            self.assertIn("### Citation & Retraction Audit", md_en)
+            self.assertIn("Upgradable Preprints `1`", md_en)
+            self.assertIn("### Table & Statistical Consistency Audit", md_en)
+            self.assertIn("Bold Mismatch", md_en)
+            self.assertIn("Impossible Significance", md_en)
+            self.assertIn("Text-Table Mismatch", md_en)
+            en_main_body = md_en.split("### Harness, Context & Loop Execution Log")[0]
+            self.assertNotRegex(
+                en_main_body,
+                r"[\uac00-\ud7a3]",
+                "English export with upgradable citations and table audit issues must contain ZERO Hangul",
+            )
+            # Verify entire English export (including execution log) is Hangul-free
+            self.assertNotRegex(
+                md_en,
+                r"[\uac00-\ud7a3]",
+                "English export warnings/logs must also remain Hangul-free",
+            )
+
     # ------------------------------------------------------------------
     # 2. Static Relative Paths & Minimal Workbench Design Discipline
     # ------------------------------------------------------------------
@@ -271,6 +455,8 @@ class TestWebReferee(unittest.TestCase):
         self.assertIn('src="static/app.js"', html)
         self.assertIn('fetch("api/stage1"', js)
         self.assertIn('fetch("api/venues/synthesize"', js)
+        self.assertIn('fetch("api/upgrade_bibtex"', js)
+        self.assertIn("audit.warnings_en", js)
 
         # Minimal Academic Workbench invariants (anti-AI-cliché discipline)
         self.assertNotIn("linear-gradient", css)

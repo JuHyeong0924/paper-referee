@@ -12,6 +12,7 @@ import uuid
 
 from flask import Flask, Response, jsonify, render_template, request
 
+from ..citations import audit_and_upgrade_bibtex, upgrade_bibtex_text
 from ..exporter import export_review_markdown
 from ..harness import load_manuscript
 from ..models import ManuscriptBundle, ProviderConfig, STAGE2_ACTION_MODES, Stage1Report
@@ -325,6 +326,7 @@ def create_app(
             venue_key = venues[0].key if venues else "neurips_icml"
         check_urls = bool(body.get("check_urls", True))
         check_citations = bool(body.get("check_citations", True))
+        check_tables = bool(body.get("check_tables", True))
         max_citations = int(body.get("max_citations", 35))
 
         try:
@@ -337,6 +339,7 @@ def create_app(
                 registry,
                 check_urls=check_urls,
                 check_citations=check_citations,
+                check_tables=check_tables,
                 max_citations=max_citations,
             )
             mermaid_graph = build_review_graph().to_mermaid()
@@ -490,6 +493,74 @@ def create_app(
                     "provider": cfg.provider,
                     "model_name": cfg.stage2_model,
                     "guidelines": guidelines,
+                }
+            )
+        except ValueError as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"ok": False, "error": f"{type(exc).__name__}: {exc}"}), 500
+
+    @app.route("/api/upgrade_bibtex", methods=["POST"])
+    def api_upgrade_bibtex():
+        body = request.get_json(silent=True) or {}
+        sid = _get_session_id(body)
+        sess = _get_session(sid)
+        with state_lock:
+            bundle: ManuscriptBundle | None = sess.get("bundle")
+            last_report: Stage1Report | None = sess.get("last_report")
+
+        bibtex_text = ""
+        bib_uploaded = request.files.get("bib_file")
+        if bib_uploaded and bib_uploaded.filename:
+            bibtex_text = bib_uploaded.read().decode("utf-8", errors="replace")
+        elif isinstance(body.get("bibtex_text"), str) and body["bibtex_text"].strip():
+            bibtex_text = str(body["bibtex_text"])
+        elif bundle is not None and bundle.bibtex_text:
+            bibtex_text = bundle.bibtex_text
+
+        if not bibtex_text.strip():
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "error": "업그레이드할 BibTeX(.bib) 텍스트 또는 업로드된 참고문헌 파일이 없습니다.",
+                    }
+                ),
+                400,
+            )
+
+        raw_max = body.get("max_citations") or (request.form.get("max_citations") if request.form else None) or 100
+        try:
+            max_citations = max(1, min(500, int(raw_max)))
+        except (TypeError, ValueError):
+            max_citations = 100
+
+        try:
+            reused = False
+            if (
+                bundle is not None
+                and bundle.bibtex_text
+                and bundle.bibtex_text == bibtex_text
+                and last_report is not None
+                and last_report.harness_report.citation_audit.total_checked > 0
+                and last_report.harness_report.citation_audit.skipped_count == 0
+            ):
+                audit_report = last_report.harness_report.citation_audit
+                upgraded_bib, diffs = upgrade_bibtex_text(bibtex_text, audit_report)
+                reused = True
+            else:
+                upgraded_bib, diffs, audit_report = audit_and_upgrade_bibtex(
+                    bibtex_text,
+                    max_entries=max_citations,
+                )
+            return jsonify(
+                {
+                    "ok": True,
+                    "reused_session_audit": reused,
+                    "upgraded_bibtex": upgraded_bib,
+                    "upgraded_count": len(diffs),
+                    "diffs": [d.model_dump() for d in diffs],
+                    "citation_audit": audit_report.model_dump(),
                 }
             )
         except ValueError as exc:

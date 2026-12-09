@@ -26,18 +26,24 @@ from paper_referee import (  # noqa: E402
     ReviewerPersona,
     VenueRegistry,
     VenueSpec,
+    audit_and_upgrade_bibtex,
     audit_citations,
+    audit_manuscript_tables,
     build_stage1_questions,
+    compute_author_overlap,
     export_review_markdown,
+    format_table_audit_markdown,
     generate_structured,
     inspect_manuscript_harness,
     list_available_models,
     load_manuscript,
+    parse_bibtex_entries,
     probs_to_score_and_confidence,
     run_stage1_screening,
     stream_stage2_review,
     stream_text_feedback,
     synthesize_custom_venue,
+    upgrade_bibtex_text,
 )
 from paper_referee.citations import _guess_title_from_reference  # noqa: E402
 from paper_referee.openalex import resolve_openalex_api_key, with_openalex_api_key  # noqa: E402
@@ -871,6 +877,661 @@ We test Markdown ingestion and BibTeX citation verification cleanly.
         self.assertGreater(report.loop_delta["min_conf_delta"], 0.1)
         self.assertEqual(len(report.related_papers), 1)
         self.assertEqual(report.arxiv_primary.code, "cs.LG")
+
+    # ------------------------------------------------------------------
+    # 9. arXiv Preprint-to-Published Upgrader & Deterministic BibTeX Patcher
+    # ------------------------------------------------------------------
+    def test_12_live_arxiv_preprint_upgrades_and_bibtex_roundtrip(self) -> None:
+        untouched_block = (
+            "% Preserved comment header\n"
+            "@article{lecun2015deep,\n"
+            "  title={Deep learning},\n"
+            "  author={LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey},\n"
+            "  journal={Nature},\n"
+            "  year={2015},\n"
+            "  doi={10.1038/nature14539}\n"
+            "}\n\n"
+            "@inproceedings{already_published_with_eprint,\n"
+            "  title={Deep Residual Learning for Image Recognition},\n"
+            "  author={He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},\n"
+            "  booktitle={CVPR},\n"
+            "  year={2016},\n"
+            "  doi={10.1109/cvpr.2016.90},\n"
+            "  eprint={1512.03385},\n"
+            "  archiveprefix={arXiv}\n"
+            "}\n\n"
+        )
+        upgradable_block = (
+            "@misc{he2015resnet,\n"
+            "  title={{Deep Residual Learning for Image Recognition}},\n"
+            "  author={He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},\n"
+            "  year={2015},\n"
+            "  howpublished={arXiv preprint arXiv:1512.03385},\n"
+            "  url={https://arxiv.org/abs/1512.03385}\n"
+            "}\n\n"
+            "@article{dao2022flash,\n"
+            "  title={{FlashAttention}: Fast and Memory-Efficient Exact Attention with {IO}-Awareness},\n"
+            "  author={Dao, Tri and Fu, Daniel Y. and Ermon, Stefano and Rudra, Atri and R{\\'e}, Christopher},\n"
+            "  journal={arXiv preprint arXiv:2205.14135},\n"
+            "  year={2022},\n"
+            "  eprint={2205.14135},\n"
+            "  archivePrefix={arXiv}\n"
+            "}\n"
+        )
+        full_bib = untouched_block + upgradable_block
+        upgraded_bib, diffs, report = audit_and_upgrade_bibtex(full_bib, max_entries=10)
+
+        by_key = {it.entry.key: it for it in report.items}
+        self.assertIsNone(by_key["lecun2015deep"].published_upgrade)
+        self.assertIsNone(by_key["already_published_with_eprint"].published_upgrade)
+
+        res_item = by_key["he2015resnet"]
+        self.assertEqual(res_item.status, "verified")
+        self.assertIsNotNone(res_item.published_upgrade)
+        self.assertEqual(res_item.published_upgrade.published_doi, "10.1109/cvpr.2016.90")
+        self.assertEqual(res_item.published_upgrade.published_year, 2016)
+        self.assertEqual(res_item.published_upgrade.entry_type, "inproceedings")
+
+        flash_item = by_key["dao2022flash"]
+        self.assertEqual(flash_item.status, "verified")
+        self.assertIsNotNone(flash_item.published_upgrade)
+        self.assertEqual(flash_item.published_upgrade.published_doi, "10.52202/068431-1189")
+        self.assertEqual(flash_item.published_upgrade.published_year, 2022)
+        self.assertEqual(flash_item.published_upgrade.entry_type, "inproceedings")
+
+        self.assertEqual(report.upgradable_count, 2)
+        self.assertEqual(len(diffs), 2)
+        self.assertEqual({d.key for d in diffs}, {"he2015resnet", "dao2022flash"})
+
+        # Untouched entries and comments remain byte-identical
+        self.assertTrue(upgraded_bib.startswith(untouched_block))
+        # Cite keys and original LaTeX braces preserved verbatim
+        self.assertIn("@inproceedings{he2015resnet,", upgraded_bib)
+        self.assertIn("{{Deep Residual Learning for Image Recognition}}", upgraded_bib)
+        self.assertIn("https://doi.org/10.1109/cvpr.2016.90", upgraded_bib)
+        self.assertNotIn("howpublished", upgraded_bib)
+        self.assertIn("eprint = {1512.03385}", upgraded_bib)
+        self.assertIn("@inproceedings{dao2022flash,", upgraded_bib)
+        self.assertIn("R{\\'e}, Christopher", upgraded_bib)
+        self.assertIn("doi = {10.52202/068431-1189}", upgraded_bib)
+
+        # Round-trip re-parsing of upgraded BibTeX keeps all 4 keys intact
+        reparsed = parse_bibtex_entries(upgraded_bib)
+        self.assertEqual(
+            [e.key for e in reparsed],
+            ["lecun2015deep", "already_published_with_eprint", "he2015resnet", "dao2022flash"],
+        )
+
+    def test_13_preprint_upgrade_false_positive_guards(self) -> None:
+        # Author overlap boundary tests
+        ov_ok, pass_ok = compute_author_overlap(
+            ["He, Kaiming", "Zhang, Xiangyu", "Ren, Shaoqing"],
+            ["Kaiming He", "Xiangyu Zhang", "Shaoqing Ren", "Jian Sun"],
+        )
+        self.assertAlmostEqual(ov_ok, 1.0)
+        self.assertTrue(pass_ok)
+
+        ov_diff, pass_diff = compute_author_overlap(
+            ["Smith, Alice", "Jones, Bob"],
+            ["Wang, Wei", "Li, Ming"],
+        )
+        self.assertEqual(ov_diff, 0.0)
+        self.assertFalse(pass_diff)
+
+        # Mocked OpenAlex returning: (1) different-author same-title candidate, (2) retracted candidate
+        def handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            if "api.openalex.org/works" in url and "filter=" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "doi": "https://doi.org/10.48550/arxiv.2401.00001",
+                                "title": "Efficient Graph Transformers for Urban Routing",
+                                "publication_year": 2024,
+                                "type": "preprint",
+                                "is_retracted": False,
+                                "ids": {"arxiv": "https://arxiv.org/abs/2401.00001"},
+                                "primary_location": {"source": {"display_name": "arXiv", "type": "repository"}},
+                                "authorships": [{"author": {"display_name": "Alice Smith"}}],
+                            },
+                            {
+                                "doi": "https://doi.org/10.48550/arxiv.2401.00002",
+                                "title": "Robust Spectral Clustering Under Label Noise",
+                                "publication_year": 2024,
+                                "type": "preprint",
+                                "is_retracted": False,
+                                "ids": {"arxiv": "https://arxiv.org/abs/2401.00002"},
+                                "primary_location": {"source": {"display_name": "arXiv", "type": "repository"}},
+                                "authorships": [{"author": {"display_name": "Carol Lee"}}],
+                            },
+                        ]
+                    },
+                )
+            if "api.openalex.org/works" in url and "search=" in url:
+                q = request.url.params.get("search", "")
+                if "Urban Routing" in q:
+                    # Same title, completely different authors -> MUST be rejected
+                    return httpx.Response(
+                        200,
+                        json={
+                            "results": [
+                                {
+                                    "doi": "https://doi.org/10.1000/wrong.author.2024",
+                                    "title": "Efficient Graph Transformers for Urban Routing",
+                                    "publication_year": 2024,
+                                    "type": "article",
+                                    "is_retracted": False,
+                                    "primary_location": {
+                                        "source": {"display_name": "Transportation Research Part C", "type": "journal"}
+                                    },
+                                    "authorships": [
+                                        {"author": {"display_name": "Completely Different"}},
+                                        {"author": {"display_name": "Another Person"}},
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                if "Spectral Clustering" in q:
+                    # Same title and same author, but RETRACTED -> MUST be rejected
+                    return httpx.Response(
+                        200,
+                        json={
+                            "results": [
+                                {
+                                    "doi": "https://doi.org/10.1000/retracted.2024",
+                                    "title": "Robust Spectral Clustering Under Label Noise",
+                                    "publication_year": 2024,
+                                    "type": "article",
+                                    "is_retracted": True,
+                                    "primary_location": {
+                                        "source": {"display_name": "Pattern Recognition", "type": "journal"}
+                                    },
+                                    "authorships": [{"author": {"display_name": "Carol Lee"}}],
+                                }
+                            ]
+                        },
+                    )
+            return httpx.Response(404, json={})
+
+        bib = (
+            "@misc{diff_author,\n"
+            "  title={Efficient Graph Transformers for Urban Routing},\n"
+            "  author={Smith, Alice},\n"
+            "  year={2024},\n"
+            "  eprint={2401.00001},\n"
+            "  archivePrefix={arXiv}\n"
+            "}\n\n"
+            "@misc{retracted_cand,\n"
+            "  title={Robust Spectral Clustering Under Label Noise},\n"
+            "  author={Lee, Carol},\n"
+            "  year={2024},\n"
+            "  eprint={2401.00002},\n"
+            "  archivePrefix={arXiv}\n"
+            "}\n"
+        )
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        upgraded, diffs, rep = audit_and_upgrade_bibtex(bib, http_client=client)
+        self.assertEqual(rep.upgradable_count, 0)
+        self.assertEqual(len(diffs), 0)
+        self.assertEqual(upgraded, bib)
+
+    # ------------------------------------------------------------------
+    # 10. Deterministic Manuscript Table & Statistical Consistency Audit
+    # ------------------------------------------------------------------
+    def test_14_deterministic_table_and_statistical_consistency_audit(self) -> None:
+        # 10a. Clean multi-\midrule grouped table + tie tolerance + ambiguous column -> 0 false positives
+        clean_tex = r"""
+\documentclass{article}
+\title{Clean Multi-Block Evaluation}
+\begin{document}
+\section{Experiments}
+All models are trained across 5 random seeds. In Table~\ref{tab:clean}, Ours achieves 85.4\% accuracy, improving by 5.3\% over Base A.
+\begin{table}[h]
+\caption{Main benchmark results across two datasets.}
+\label{tab:clean}
+\begin{tabular}{lcccc}
+\toprule
+Method & Acc ($\uparrow$) & Loss ($\downarrow$) & F1 ($\uparrow$) & Score \\
+\midrule
+Base A & \underline{80.1 $\pm$ 0.3} & \underline{0.45 $\pm$ 0.02} & 79.0 $\pm$ 0.2 & \textbf{12.0} \\
+Base B & 78.0 $\pm$ 0.4 & 0.52 $\pm$ 0.03 & \textbf{84.42 $\pm$ 0.1} & 44.0 \\
+Ours & \textbf{85.4 $\pm$ 0.2} & \textbf{0.31 $\pm$ 0.01} & \textbf{84.4 $\pm$ 0.1} & 20.0 \\
+\midrule
+Base A-2 & \underline{70.2 $\pm$ 0.4} & \underline{-2.5 $\pm$ 0.1} & 68.1 $\pm$ 0.3 & 5.0 \\
+Base B-2 & 66.5 $\pm$ 0.5 & -1.8 $\pm$ 0.2 & \underline{71.0 $\pm$ 0.2} & 9.0 \\
+Ours-2 & \textbf{74.8 $\pm$ 0.3} & \textbf{-3.1 $\pm$ 0.1} & \textbf{73.5 $\pm$ 0.2} & 7.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}
+"""
+        clean_bundle = load_manuscript(text=clean_tex, source_type="latex")
+        clean_report = audit_manuscript_tables(clean_bundle)
+        self.assertFalse(clean_report.format_limited)
+        self.assertEqual(clean_report.tables_parsed, 1)
+        self.assertEqual(clean_report.tables_audited, 1)
+        self.assertEqual(clean_report.issue_count, 0, f"Unexpected issues: {clean_report.issues}")
+
+        # 10b. Stale bold, stale underline, negative-value direction math, missing_dispersion,
+        #      3-seed Wilcoxon impossible_significance, and text_table_mismatch
+        buggy_tex = r"""
+\documentclass{article}
+\title{Table Audit Regression Fixture}
+\begin{document}
+\section{Experiments}
+We train all methods across 3 random seeds. A Wilcoxon signed-rank test across 3 seeds confirms statistical significance ($p < 0.05$).
+In Table~\ref{tab:buggy}, our method reaches 94.7\% accuracy with a 95.0\% CI.
+\begin{table}[h]
+\caption{Benchmark comparison.}
+\label{tab:buggy}
+\begin{tabular}{lcc}
+\toprule
+Method & Acc ($\uparrow$) & Loss ($\downarrow$) \\
+\midrule
+Base A & \textbf{81.0} & -2.5 \\
+Base B & \underline{79.0} & \textbf{-1.8} \\
+Ours & 85.4 & -3.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}
+"""
+        buggy_bundle = load_manuscript(text=buggy_tex, source_type="latex")
+        buggy_report = audit_manuscript_tables(buggy_bundle)
+        self.assertEqual(buggy_report.tables_parsed, 1)
+        self.assertEqual(buggy_report.bold_mismatch_count, 2)
+        self.assertEqual(buggy_report.underline_mismatch_count, 1)
+        self.assertEqual(buggy_report.missing_dispersion_count, 1)
+        self.assertEqual(buggy_report.impossible_significance_count, 1)
+        self.assertEqual(buggy_report.text_table_mismatch_count, 1)
+        self.assertEqual(buggy_report.issue_count, 6)
+
+        # Ensure English table audit Markdown has ZERO Hangul characters
+        en_tbl_md = format_table_audit_markdown(buggy_report, lang="en")
+        self.assertIn("### Table & Statistical Consistency Audit", en_tbl_md)
+        self.assertNotRegex(en_tbl_md, r"[\uac00-\ud7a3]")
+
+        # 10c. PDF scope boundary: format_limited=True, skips table-structure checks, runs impossible_significance
+        from paper_referee.models import ManuscriptBundle
+
+        pdf_bundle = ManuscriptBundle(
+            source_type="pdf",
+            title="PDF Scope Test",
+            full_text="Using 4 random seeds, our Wilcoxon signed-rank test yields p < 0.05.",
+        )
+        pdf_report = audit_manuscript_tables(pdf_bundle)
+        self.assertTrue(pdf_report.format_limited)
+        self.assertEqual(pdf_report.tables_parsed, 0)
+        self.assertEqual(pdf_report.bold_mismatch_count, 0)
+        self.assertEqual(pdf_report.impossible_significance_count, 1)
+
+    # ------------------------------------------------------------------
+    # 11. CLI `upgrade-bib` and `audit --upgrade-bib` Tests
+    # ------------------------------------------------------------------
+    def test_15_cli_upgrade_bib_and_audit_upgrade_bib(self) -> None:
+        bib_content = (
+            "@misc{he2015resnet,\n"
+            "  title={{Deep Residual Learning for Image Recognition}},\n"
+            "  author={He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},\n"
+            "  year={2015},\n"
+            "  howpublished={arXiv preprint arXiv:1512.03385}\n"
+            "}\n"
+        )
+        tex_content = (
+            r"\documentclass{article}" "\n"
+            r"\title{CLI Upgrade Integration}" "\n"
+            r"\begin{document}" "\n"
+            r"\begin{abstract}Testing CLI audit with BibTeX upgrade and table audit.\end{abstract}" "\n"
+            r"\section{Introduction}See \cite{he2015resnet}." "\n"
+            r"\bibliography{refs}" "\n"
+            r"\end{document}" "\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            bib_path = tmp / "refs.bib"
+            tex_path = tmp / "paper.tex"
+            out_bib = tmp / "upgraded.bib"
+            out_json = tmp / "diff.json"
+            audit_up_bib = tmp / "audit_upgraded.bib"
+            audit_md = tmp / "audit_en.md"
+            bib_path.write_text(bib_content, encoding="utf-8")
+            tex_path.write_text(tex_content, encoding="utf-8")
+
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(SRC_DIR)
+
+            # 11a. Standalone `upgrade-bib`
+            proc_up = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "paper_referee",
+                    "upgrade-bib",
+                    str(bib_path),
+                    "--out",
+                    str(out_bib),
+                    "--json",
+                    str(out_json),
+                ],
+                cwd=str(PROJECT_ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc_up.returncode, 0, f"stderr: {proc_up.stderr}\nstdout: {proc_up.stdout}")
+            self.assertTrue(out_bib.is_file())
+            self.assertTrue(out_json.is_file())
+            up_text = out_bib.read_text(encoding="utf-8")
+            self.assertIn("@inproceedings{he2015resnet,", up_text)
+            self.assertIn("10.1109/cvpr.2016.90", up_text)
+            diff_data = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(diff_data["upgraded_count"], 1)
+
+            # 11b. `audit --upgrade-bib` + `--lang en` Markdown report
+            proc_aud = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "paper_referee",
+                    "audit",
+                    str(tex_path),
+                    "--bib",
+                    str(bib_path),
+                    "--no-urls",
+                    "--lang",
+                    "en",
+                    "--upgrade-bib",
+                    str(audit_up_bib),
+                    "--out",
+                    str(audit_md),
+                ],
+                cwd=str(PROJECT_ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc_aud.returncode, 0, f"stderr: {proc_aud.stderr}\nstdout: {proc_aud.stdout}")
+            self.assertIn("upgradable=1", proc_aud.stdout)
+            self.assertIn("Table Audit:", proc_aud.stdout)
+            self.assertTrue(audit_up_bib.is_file())
+            self.assertIn("10.1109/cvpr.2016.90", audit_up_bib.read_text(encoding="utf-8"))
+            aud_md_txt = audit_md.read_text(encoding="utf-8")
+            self.assertIn("### Table & Statistical Consistency Audit", aud_md_txt)
+            self.assertIn("Upgradable Preprints `1`", aud_md_txt)
+            # Defect #10: --lang en CLI Markdown audit report must have ZERO Hangul characters
+            self.assertNotRegex(
+                aud_md_txt,
+                r"[\uac00-\ud7a3]",
+                "CLI `audit --lang en --out *.md` must not leak Korean status or warnings",
+            )
+
+    # ------------------------------------------------------------------
+    # 12. Regression Tests for Challenger-Verified Edge Cases (Defects 1-11)
+    # ------------------------------------------------------------------
+    def test_16_bibtex_quotes_comments_duplicates_and_path_a_guards(self) -> None:
+        from paper_referee.models import CitationAuditItem, CitationAuditReport, CitationEntry, PublishedUpgradeMatch
+
+        # Defects #1, #2, #3:
+        # - Unescaped " inside {...} field values does not swallow the rest of the .bib
+        # - % commented-out @misc entries are never parsed or rewritten
+        # - Entry containing BOTH journal and booktitle does not emit duplicate booktitle
+        comment_line = "% @misc{commented_out, title={Ignored}, year={2022}, eprint={2205.14135}}\n"
+        raw_bib = (
+            comment_line
+            + '@article{wafer2020,\n'
+            + '  title = {Fabrication on a 12" Silicon Wafer},\n'
+            + '  author = {Doe, Jane},\n'
+            + '  journal = {IEEE Trans. Semicond. Manuf.},\n'
+            + '  year = {2020},\n'
+            + '  doi = {10.1109/tsm.2020.12345}\n'
+            + '}\n\n'
+            + '@misc{dual_venue_preprint,\n'
+            + '  title = "Study of {12"} Wafers",\n'
+            + '  author = {He, Kaiming},\n'
+            + '  journal = {arXiv preprint arXiv:1512.03385},\n'
+            + '  booktitle = {arXiv Workshop},\n'
+            + '  year = {2015},\n'
+            + '  eprint = {1512.03385},\n'
+            + '  archiveprefix = {arXiv}\n'
+            + '}\n'
+        )
+        entries = parse_bibtex_entries(raw_bib)
+        self.assertEqual([e.key for e in entries], ["wafer2020", "dual_venue_preprint"])
+        self.assertIn('12"', entries[0].title)
+        self.assertIn('12"', entries[1].title)
+
+        synthetic_report = CitationAuditReport(
+            total_extracted=2,
+            total_checked=2,
+            verified_count=2,
+            upgradable_count=1,
+            items=[
+                CitationAuditItem(entry=entries[0], status="verified"),
+                CitationAuditItem(
+                    entry=entries[1],
+                    status="verified",
+                    published_upgrade=PublishedUpgradeMatch(
+                        published_doi="10.1109/cvpr.2016.90",
+                        published_title='Study of 12" Wafers',
+                        published_venue="CVPR",
+                        published_year=2016,
+                        entry_type="inproceedings",
+                        source="openalex_search",
+                    ),
+                ),
+            ],
+        )
+        upgraded, diffs = upgrade_bibtex_text(raw_bib, synthetic_report)
+        self.assertEqual(len(diffs), 1)
+        self.assertEqual(diffs[0].key, "dual_venue_preprint")
+        # Comment line preserved verbatim
+        self.assertTrue(upgraded.startswith(comment_line))
+        # Untouched wafer2020 entry preserved verbatim
+        self.assertIn('title = {Fabrication on a 12" Silicon Wafer}', upgraded)
+        # Exactly ONE booktitle in patched entry (no duplicate)
+        patched_entry = diffs[0].after_bib
+        self.assertEqual(patched_entry.lower().count("booktitle"), 1)
+        self.assertNotIn("journal =", patched_entry.lower())
+
+        # Defect #11: Reject MDPI Preprints (10.20944/), generic "Preprints" venue, and out-of-window Path A merge
+        def handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            if "api.openalex.org/works" in url and "filter=" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                # Out-of-window merged work (entry year 2024 vs merged year 2010 -> >5yr delta)
+                                "doi": "https://doi.org/10.1000/ancient.2010",
+                                "title": "Chronological Window Guard Benchmark Paper",
+                                "publication_year": 2010,
+                                "type": "article",
+                                "is_retracted": False,
+                                "ids": {"arxiv": "https://arxiv.org/abs/2402.00001"},
+                                "primary_location": {"source": {"display_name": "Journal of ML", "type": "journal"}},
+                                "authorships": [{"author": {"display_name": "Alice Kim"}}],
+                            },
+                            {
+                                # Unmerged preprint for MDPI 10.20944 / Preprints venue rejection test
+                                "doi": "https://doi.org/10.48550/arxiv.2402.00002",
+                                "title": "MDPI Preprints Candidate Rejection Study",
+                                "publication_year": 2024,
+                                "type": "preprint",
+                                "is_retracted": False,
+                                "ids": {"arxiv": "https://arxiv.org/abs/2402.00002"},
+                                "primary_location": {"source": {"display_name": "arXiv", "type": "repository"}},
+                                "authorships": [{"author": {"display_name": "Bob Park"}}],
+                            },
+                        ]
+                    },
+                )
+            if "api.openalex.org/works" in url and "search=" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "doi": "https://doi.org/10.20944/preprints202402.0001.v1",
+                                "title": "MDPI Preprints Candidate Rejection Study",
+                                "publication_year": 2024,
+                                "type": "article",
+                                "is_retracted": False,
+                                "primary_location": {"source": {"display_name": "Preprints", "type": "journal"}},
+                                "authorships": [{"author": {"display_name": "Bob Park"}}],
+                            },
+                            {
+                                "doi": "https://doi.org/10.1000/generic.preprint.2024",
+                                "title": "MDPI Preprints Candidate Rejection Study",
+                                "publication_year": 2024,
+                                "type": "article",
+                                "is_retracted": False,
+                                "primary_location": {
+                                    "source": {"display_name": "Engineering Preprints Archive", "type": "journal"}
+                                },
+                                "authorships": [{"author": {"display_name": "Bob Park"}}],
+                            },
+                        ]
+                    },
+                )
+            return httpx.Response(404, json={})
+
+        c_entries = [
+            CitationEntry(
+                key="old_merge",
+                title="Chronological Window Guard Benchmark Paper",
+                authors=["Kim, Alice"],
+                year=2024,
+                arxiv_id="2402.00001",
+                source="bibtex",
+            ),
+            CitationEntry(
+                key="mdpi_preprint",
+                title="MDPI Preprints Candidate Rejection Study",
+                authors=["Park, Bob"],
+                year=2024,
+                arxiv_id="2402.00002",
+                source="bibtex",
+            ),
+        ]
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        rep = audit_citations(c_entries, http_client=client)
+        by_k = {it.entry.key: it for it in rep.items}
+        # Out-of-window merged work must be metadata_mismatch and NOT upgraded
+        self.assertEqual(by_k["old_merge"].status, "metadata_mismatch")
+        self.assertIsNone(by_k["old_merge"].published_upgrade)
+        # MDPI 10.20944/ and "Preprints" venue candidates must be rejected
+        self.assertIsNone(by_k["mdpi_preprint"].published_upgrade)
+        # Defect #10: warnings_en is populated and Hangul-free
+        self.assertTrue(rep.warnings_en)
+        for w_en in rep.warnings_en:
+            self.assertNotRegex(w_en, r"[\uac00-\ud7a3]")
+
+    def test_17_table_audit_units_case_macros_dispersion_sentences_and_significance_edges(self) -> None:
+        from paper_referee.tables import _infer_metric_direction
+
+        # Direct unit tests for Defects #5 & #9
+        self.assertEqual(_infer_metric_direction("Tokens per sec"), 0)
+        self.assertEqual(_infer_metric_direction("Accuracy per class"), 1)
+        self.assertEqual(_infer_metric_direction("PER (%)"), -1)
+        self.assertEqual(_infer_metric_direction("CER"), -1)
+        self.assertEqual(_infer_metric_direction("WER"), -1)
+        self.assertEqual(_infer_metric_direction("Std", "All metrics: higher is better."), 0)
+        self.assertEqual(_infer_metric_direction("SE", "Higher is better."), 0)
+        self.assertEqual(_infer_metric_direction("95% CI", "Higher is better."), 0)
+
+        # Defects #4, #5, #6, #7, #8, #9:
+        # 1) Unit scaling: 850 K vs 1.2 M (Params ↓), 450 ms vs 1.2 s (Latency ↓), incompatible 450 ms vs 12 MB skipped
+        # 2) Case-sensitive PER/CER/WER: "Tokens per sec" (higher 240.0 bolded OK), "Accuracy per class" (+1), "PER (%)" (-1)
+        # 3) Nested \textcolor{\textbf{...}} and \scalebox{\textbf{...}}, plus Markdown ***...*** / *...*
+        # 4) Dispersion column "Std" does NOT inherit "higher is better" from caption
+        # 5) Sentence split after "Table 1." and "dropout rate of 10.5%" excluded
+        # 6) impossible_significance: cross-sentence t-test guard, 10-seed guard, one-sided 5-seed valid, LaTeX \caption caught
+        tex = r"""
+\documentclass{article}
+\title{Comprehensive Table Audit Edge Case Suite}
+\begin{document}
+\section{Experiments}
+Full results are summarized in Table 1. Across our training corpus, 37.4\% of samples are noisy.
+In Table~\ref{tab:units}, we apply a dropout rate of 10.5\% during optimization.
+Across 3 seeds, a paired t-test yields $p = 0.02$. Across our benchmark suite, a Wilcoxon signed-rank test confirms $p < 0.01$.
+We run 5-fold cross-validation across 10 random seeds; a Wilcoxon signed-rank test over 10 seeds yields $p < 0.01$.
+Across 5 seeds, a one-sided Wilcoxon signed-rank test yields $p < 0.05$.
+
+\begin{table}[h]
+\caption{Main results (higher is better for scores; Wilcoxon signed-rank test over 3 seeds gives $p < 0.05$).}
+\label{tab:units}
+\begin{tabular}{lccccccc}
+\toprule
+Method & Params & Latency & Mixed Cost & Tokens per sec & Accuracy per class & PER (\%) & Std \\
+\midrule
+Base A & \textbf{850 K} & \textbf{450 ms} & \textbf{450 ms} & 120.0 & \textcolor{blue}{\textbf{78.5}} & \scalebox{0.9}{\textbf{14.2}} & \textbf{0.12} \\
+Ours & 1.2 M & 1.2 s & 12 MB & \textbf{240.0} & 84.1 & 9.8 & 0.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}
+"""
+        bundle = load_manuscript(text=tex, source_type="latex")
+        rep = audit_manuscript_tables(bundle)
+        # Bold mismatches MUST be ONLY:
+        #   - "Accuracy per class" (\textcolor{blue}{\textbf{78.5}} vs 84.1 -> +1)
+        #   - "PER (%)" (\scalebox{0.9}{\textbf{14.2}} vs 9.8 -> -1)
+        # Zero false positives on Params (850 K < 1.2 M), Latency (450 ms < 1.2 s),
+        # Mixed Cost (incompatible time vs bytes), Tokens per sec (240.0 > 120.0), and Std (dispersion column)!
+        bold_cols = [iss.column for iss in rep.issues if iss.issue_type == "bold_mismatch"]
+        self.assertEqual(sorted(bold_cols), ["Accuracy per class", "PER (%)"])
+        # Zero false-positive text_table_mismatch (sentence split after "Table 1." + "dropout rate of 10.5%")
+        self.assertEqual(rep.text_table_mismatch_count, 0)
+        # Exactly 1 impossible_significance: caught inside LaTeX \caption (tagged tab:units);
+        # zero false positives on cross-sentence t-test, 10 seeds, or one-sided 5 seeds!
+        sig_issues = [iss for iss in rep.issues if iss.issue_type == "impossible_significance"]
+        self.assertEqual(len(sig_issues), 1)
+        self.assertEqual(sig_issues[0].table_id, "tab:units")
+
+        # Markdown ***...*** and *...* italic numeric cells + stale bold check
+        md = (
+            "## Results\n\n"
+            "Table 1: Accuracy benchmark.\n\n"
+            "| Method | Accuracy (↑) |\n"
+            "| :--- | :---: |\n"
+            "| Base | ***80.5*** |\n"
+            "| Ours | *86.2* |\n"
+        )
+        md_bundle = load_manuscript(text=md, source_type="markdown")
+        md_rep = audit_manuscript_tables(md_bundle)
+        self.assertEqual(md_rep.bold_mismatch_count, 1)
+        self.assertEqual(md_rep.issues[0].row, "Base")
+
+        # Round-2 regression checks:
+        # (a) Lowercase 'm' (meters) vs unitless skipped, '0.45 m'/'45 cm' vs '1.20 m' scaled cleanly
+        # (b) Relative % reduction across mixed-scale units (450 ms vs 1.2 s -> 62.5%) matches cleanly
+        # (c) 2-sentence Markdown table caption emits exactly 1 impossible_significance (no duplicate)
+        md_round2 = (
+            "## Evaluation\n\n"
+            "In Table 1, our method reduces latency by 62.5% compared to Baseline.\n\n"
+            "**Table 1.** Benchmark latency and position error over 3 random seeds. "
+            "Wilcoxon signed-rank test yields p < 0.05.\n\n"
+            "| Method | Latency (↓) | Pos Error (↓) | Mixed Length Error (↓) | Bad Length Error (↓) |\n"
+            "| :--- | :---: | :---: | :---: | :---: |\n"
+            "| Baseline | 1.2 s | 1.20 m | 1.20 | **1.20 m** |\n"
+            "| Ours | **450 ms** | **45 cm** | **0.45 m** | 0.45 m |\n"
+        )
+        md_r2_bundle = load_manuscript(text=md_round2, source_type="markdown")
+        md_r2_rep = audit_manuscript_tables(md_r2_bundle)
+        # Only "Bad Length Error (↓)" (**1.20 m** vs 0.45 m) is a bold_mismatch;
+        # Latency (450 ms < 1.2 s), Pos Error (45 cm < 1.20 m), Mixed Length Error (length vs unitless) -> 0 false positives!
+        r2_bold_cols = [iss.column for iss in md_r2_rep.issues if iss.issue_type == "bold_mismatch"]
+        self.assertEqual(r2_bold_cols, ["Bad Length Error (↓)"])
+        # 62.5% matches (1.2 s - 450 ms) / 1.2 s -> 0 text_table_mismatch!
+        self.assertEqual(md_r2_rep.text_table_mismatch_count, 0)
+        # 2-sentence Markdown caption emits exactly 1 impossible_significance (no duplicate Text + Table 1)!
+        self.assertEqual(md_r2_rep.impossible_significance_count, 1)
 
 
 if __name__ == "__main__":

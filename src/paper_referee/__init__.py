@@ -4,11 +4,24 @@ from __future__ import annotations
 
 __version__ = "1.0.0"
 
-from .citations import audit_citations, parse_bibtex_entries, parse_text_references
-from .exporter import export_review_markdown, format_citation_audit_markdown, format_stage1_markdown_blocks
+from .citations import (
+    audit_and_upgrade_bibtex,
+    audit_citations,
+    compute_author_overlap,
+    parse_bibtex_entries,
+    parse_text_references,
+    upgrade_bibtex_text,
+)
+from .exporter import (
+    export_review_markdown,
+    format_citation_audit_markdown,
+    format_stage1_markdown_blocks,
+    format_table_audit_markdown,
+)
 from .harness import download_arxiv_pdf, inspect_manuscript_harness, load_manuscript
 from .models import (
     ArxivRecommendation,
+    BibtexUpgradeDiff,
     CitationAuditItem,
     CitationAuditReport,
     CitationEntry,
@@ -16,6 +29,7 @@ from .models import (
     HarnessReport,
     ManuscriptBundle,
     ProviderConfig,
+    PublishedUpgradeMatch,
     RelatedPaper,
     ReviewerPersona,
     STAGE2_ACTION_MODES,
@@ -23,6 +37,10 @@ from .models import (
     Stage1PartScore,
     Stage1Report,
     Stage1ReviewerScore,
+    TableAuditIssue,
+    TableAuditIssueType,
+    TableAuditReport,
+    TableAuditSummary,
     VenueFitScore,
     VenueSpec,
     probs_to_score_and_confidence,
@@ -38,6 +56,7 @@ from .providers import (
     resolve_api_key,
     stream_text_feedback,
 )
+from .tables import audit_manuscript_tables
 from .venues import VenueRegistry, synthesize_custom_venue
 from .workflow import (
     CompiledGraph,
@@ -55,6 +74,7 @@ __all__ = [
     "PROVIDER_CATALOG",
     "STAGE2_ACTION_MODES",
     "ArxivRecommendation",
+    "BibtexUpgradeDiff",
     "CitationAuditItem",
     "CitationAuditReport",
     "CitationEntry",
@@ -63,6 +83,7 @@ __all__ = [
     "HarnessReport",
     "ManuscriptBundle",
     "ProviderConfig",
+    "PublishedUpgradeMatch",
     "RelatedPaper",
     "ReviewerPersona",
     "Stage1CriterionScore",
@@ -70,12 +91,19 @@ __all__ = [
     "Stage1Report",
     "Stage1ReviewerScore",
     "StateGraph",
+    "TableAuditIssue",
+    "TableAuditIssueType",
+    "TableAuditReport",
+    "TableAuditSummary",
     "VenueFitScore",
     "VenueRegistry",
     "VenueSpec",
+    "audit_and_upgrade_bibtex",
     "audit_citations",
+    "audit_manuscript_tables",
     "build_review_graph",
     "build_stage1_questions",
+    "compute_author_overlap",
     "download_arxiv_pdf",
     "evaluate_stage1_questions",
     "export_review_markdown",
@@ -85,6 +113,7 @@ __all__ = [
     "format_citation_audit_markdown",
     "format_shared_context",
     "format_stage1_markdown_blocks",
+    "format_table_audit_markdown",
     "generate_structured",
     "inspect_manuscript_harness",
     "list_available_models",
@@ -97,4 +126,5 @@ __all__ = [
     "stream_stage2_review",
     "stream_text_feedback",
     "synthesize_custom_venue",
+    "upgrade_bibtex_text",
 ]

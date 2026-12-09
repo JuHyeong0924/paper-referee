@@ -13,7 +13,7 @@ from .models import RelatedPaper
 
 OPENALEX_BASE_URL = "https://api.openalex.org"
 OPENALEX_HEADERS = {
-    "User-Agent": "PaperReferee/1.0 (mailto:research@example.org)",
+    "User-Agent": "PaperReferee/1.0 (+https://github.com/JuHyeong0924/paper-referee)",
     "Accept": "application/json",
 }
 

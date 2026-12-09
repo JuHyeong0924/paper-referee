@@ -2,7 +2,7 @@
 
 [English](README.md) | **한국어**
 
-결정론적 원고 하네스 검증, OpenAlex·DataCite·CrossRef·doi.org 기반 4단계 참고문헌 및 철회 문헌 감사, 확률 보정 기반 다중 학술지 스크리닝, 스트리밍 다중 심사위원 심층 리뷰를 통합한 2-Tier 멀티 프로바이더 학술 논문 심사 워크벤치입니다. 웹 UI와 CLI 모두 영어(`EN`)와 한국어(`KO`)를 지원합니다.
+결정론적 원고 하네스 검증, LaTeX·Markdown 표 및 통계 일관성 감사, OpenAlex·DataCite·CrossRef·doi.org 기반 4단계 참고문헌·철회 감사 및 arXiv 프리프린트 출판본 BibTeX 업그레이드, 확률 보정 기반 다중 학술지 스크리닝, 스트리밍 다중 심사위원 심층 리뷰를 통합한 2-Tier 멀티 프로바이더 학술 논문 심사 워크벤치입니다. 웹 UI와 CLI 모두 영어(`EN`)와 한국어(`KO`)를 지원합니다.
 
 ---
 
@@ -23,7 +23,7 @@
 
 ```mermaid
 flowchart TD
-    START([원고 입력: arXiv / PDF / LaTeX + BibTeX / Markdown]) --> H[1. 결정론적 하네스 및 참고문헌·철회 감사]
+    START([원고 입력: arXiv / PDF / LaTeX + BibTeX / Markdown]) --> H["1. 결정론적 하네스 · 표/통계 감사 · 참고문헌 및 BibTeX 출판본 갱신"]
     H --> P1[2. Stage 1 확률 보정 스크리닝<br/>65개 Q1·A* 학술지 · 4인 패널 · 5대 파트 · 18개 arXiv 분류]
     P1 -->|신뢰도 부족 또는 심사위원 이견 높음| OA[3. OpenAlex 유사 선행연구 수집]
     OA --> P2[4. Stage 1 2차 재보정 평가]
@@ -39,22 +39,27 @@ flowchart TD
    - LaTeX `%` 주석을 제거한 뒤 본문에서 인용되지 않은 `\label{tab:...}` 및 `\label{fig:...}` 라벨을 탐지합니다.
    - 템플릿 예시 링크를 걸러내고 본문에 기재된 외부 코드·데이터 URL의 실제 접속 가능 여부를 점검합니다.
 
-2. **4단계 참고문헌 검증 및 철회 문헌 감사 (`citations.py`)**
+2. **4단계 참고문헌·철회 감사 및 프리프린트 출판본 BibTeX 업그레이더 (`citations.py`)**
    - `.bib` 파일과 PDF·LaTeX·Markdown의 `References` 섹션에서 참고문헌을 추출합니다.
-   - **OpenAlex**(배치 DOI 조회), **DataCite**(배치 `10.48550/arxiv.*` 프리프린트 DOI 조회), **CrossRef**(재시도 백오프 적용 DOI·제목 검색 및 Retraction Watch `updated-by`·`update-to` 철회 여부 검사), **doi.org** CSL-JSON 폴백을 순차적으로 수행합니다.
+   - **OpenAlex**(병합된 arXiv DOI 인덱싱 포함 배치 DOI 조회), **DataCite**(배치 `10.48550/arxiv.*` 프리프린트 DOI 조회), **CrossRef**(재시도 백오프 적용 DOI·제목 검색 및 Retraction Watch `updated-by`·`update-to` 철회 여부 검사), **doi.org** CSL-JSON 폴백을 순차적으로 수행합니다.
    - 검사한 모든 인용을 `verified`, `retracted`, `metadata_mismatch`(DOI·제목 또는 출판 연도 불일치), `unverified`(환각 인용 의심 또는 미색인 문헌)로 분류합니다.
+   - **arXiv 프리프린트 → 출판본 자동 업그레이드 및 결정론적 BibTeX 패처**: 엄격한 제목 유사도·저자 성(surname) 일치율·출판 연도 창 검증(프리프린트·저장소·정오표·철회 문헌 제외)을 통과한 정식 출판본을 찾아, 기존 인용 키·LaTeX 중괄호·주석·미변경 항목을 바이트 단위로 보존하면서 업그레이드 대상만 패치합니다. CLI(`paper-referee upgrade-bib`, `audit --upgrade-bib`)와 웹 워크벤치 내 전후 BibTeX diff 미리보기·복사·원클릭 `.bib` 다운로드(`POST /api/upgrade_bibtex`)를 모두 지원합니다.
 
-3. **단일 65개 Q1·CORE A* 학술지 카탈로그 및 동적 학술지 합성기 (`presets/q1_venues.json`, `venues.py`)**
+3. **결정론적 표·통계 일관성 감사 (`tables.py`)**
+   - 중괄호 깊이 인식 LaTeX `tabular`/`tabular*`/`tabularx` 상태 머신(`\textcolor`, `\colorbox`, `\scalebox`, `\resizebox`, `\SI`, `\num` 중첩 매크로와 `\multicolumn`, `\multirow`, 다중 `\midrule` 블록 지원) 및 Markdown 파이프 테이블 파서를 제공합니다. SI·규모 단위(`K`/`M`/`G`, `mm`/`cm`/`m`/`km`, `ms`/`s`/`min`/`hr`, `KB`/`MB`/`GB`)를 자동 정규화하고 단위 계열 호환성을 검증합니다.
+   - **굵게(Bold) 최적값 일치 검사**(`bold_mismatch`, 반올림 오차 허용 범위 내 전역 및 다중 `\midrule` 블록별 최적값 대조), **밑줄(Underline) 2위 일치 검사**(`underline_mismatch`), **분산 지표 누락 검사**(`missing_dispersion`, 확률적 학습 문맥 성능표의 `±std`/CI 누락), **불가능한 통계 유의성 주장 검사**(`impossible_significance`, PDF/arXiv 포함 전체 형식에서 $n \in [2, 7]$ 시드·실행에 대한 Wilcoxon 부호순위·부호 검정의 양측 $2^{1-n}$ 및 단측 $2^{-n}$ 최소 가능 $p$-값 하한 검증), **본문-표 백분율 수치 대조**(`text_table_mismatch`, 직접값·100배 환산·단위 정규화 기반 동일 열 절대/상대 차이 검증)를 수행합니다.
+
+4. **단일 65개 Q1·CORE A* 학술지 카탈로그 및 동적 학술지 합성기 (`presets/q1_venues.json`, `venues.py`)**
    - **12개 학문 분야**를 아우르는 **65개 SCIE/SSCI Q1 저널 및 CORE A* 학회**, **12개 분야별 4인 심사위원 패널(총 48명 페르소나)**, **18개 공식 arXiv 분류**를 단일 JSON 카탈로그로 관리합니다.
    - **동적 커스텀 학술지 생성기**: 임의의 학술지나 학회 이름(예: *Journal of Operations Management*, *Technovation*)을 입력하면 실시간 OpenAlex 서지 근거(Gemini 사용 시 Google 검색 그라운딩 포함)를 수집해 `VenueSpec`과 **4인의 맞춤 심사위원 페르소나**를 생성하고 `data/custom_venues.json`에 저장합니다.
 
-4. **멀티 프로바이더 LLM 엔진 및 통합 엔트로피 보정 (`providers.py`)**
+5. **멀티 프로바이더 LLM 엔진 및 통합 엔트로피 보정 (`providers.py`)**
    - 경량 런타임 의존성(`google-genai`, `httpx`, `pydantic`)만으로 **4대 프로바이더**를 지원하며 실시간 `/models` 조회와 모델 ID 직접 편집이 가능합니다.
    - `gemini-decision-1`에서는 Gemini Decisions API를 통해 70개 이상의 Stage 1 평가 문항을 **출력 토큰 0**으로 병렬 평가합니다.
    - 그 외 프로바이더와 모델에서는 4개 등급 확률 분포 $p = (p_0, p_1, p_2, p_3)$를 산출해 아래 수식으로 100점 환산 점수와 엔트로피 기반 신뢰도를 일관되게 계산합니다.
      $$\hat{s} = \frac{100}{3}\sum_{k=0}^{3} k\,p_k, \qquad c = 1 + \frac{1}{\ln 4}\sum_{k=0}^{3} p_k \ln(\max(p_k, 10^{-12}))$$
 
-5. **영어·한국어 양방향 언어 설정 (`EN | KO` 웹 전환 및 `--lang` CLI)**
+6. **영어·한국어 양방향 언어 설정 (`EN | KO` 웹 전환 및 `--lang` CLI)**
    - 웹 워크벤치 상단 `EN | KO` 버튼으로 UI 언어, 학술지 분류 및 설명, Stage 1 스코어카드를 즉시 전환하고 `localStorage`에 설정을 유지합니다.
    - Stage 2 심층 심사·리버털·수정 체크리스트·커버 레터 생성, 온라인 투고 규정 조회, 마크다운 리포트 내보내기까지 선택한 언어(`en` 또는 `ko`)로 일관되게 동작합니다.
 
@@ -105,19 +110,22 @@ paper-referee serve --host 127.0.0.1 --port 7860
 python -m paper_referee serve --host 127.0.0.1 --port 7860
 ```
 
-브라우저에서 `http://127.0.0.1:7860`에 접속합니다. 상단 바의 **EN | KO** 버튼으로 화면과 생성 결과 언어를 전환할 수 있으며 **모델 설정** 버튼으로 프로바이더 변경, 실시간 `/models` 조회, 커스텀 OpenAI 호환 엔드포인트(`Ollama`, `vLLM`, `OpenRouter`) 설정을 수행할 수 있습니다.
+브라우저에서 `http://127.0.0.1:7860`에 접속합니다. 상단 바의 **EN | KO** 버튼으로 화면과 생성 결과 언어를 전환할 수 있으며 **모델 설정** 버튼으로 프로바이더 변경, 실시간 `/models` 조회, 커스텀 OpenAI 호환 엔드포인트(`Ollama`, `vLLM`, `OpenRouter`) 설정을 수행할 수 있습니다. Stage 1 결과 화면에는 **표 수치 및 통계 보고 감사** 패널이 함께 표시되며 출판본 갱신 가능한 프리프린트가 탐지되면 전후 `.bib` diff 미리보기와 원클릭 다운로드를 즉시 사용할 수 있습니다.
 
 ### CLI 명령어
 
 ```bash
-# 1. 결정론적 원고 하네스 및 참고문헌·철회 감사 (LLM API 키 불필요)
-python -m paper_referee audit manuscript.tex --bib refs.bib --venue neurips_icml --lang ko --out audit.md
+# 1. 결정론적 원고 하네스, 표·통계 감사 및 참고문헌·철회 감사 (LLM API 키 불필요)
+python -m paper_referee audit manuscript.tex --bib refs.bib --venue neurips_icml --lang ko --upgrade-bib refs_upgraded.bib --out audit.md
 python -m paper_referee audit --arxiv 2305.10601 --venue acl_emnlp --lang en --out audit.json
 
-# 2. 커스텀 학술지 및 4인 맞춤 심사위원 패널 합성·등록
+# 2. 독립형 arXiv·프리프린트 BibTeX 출판본 업그레이드 및 JSON diff 저장
+python -m paper_referee upgrade-bib refs.bib --out refs_upgraded.bib --json upgrade_diff.json
+
+# 3. 커스텀 학술지 및 4인 맞춤 심사위원 패널 합성·등록
 python -m paper_referee add-venue "Journal of Operations Management" --provider gemini
 
-# 3. 헤드리스 Stage 1 + Stage 2 전체 심사 및 마크다운 리포트 내보내기 (--lang ko | en)
+# 4. 헤드리스 Stage 1 + Stage 2 전체 심사 및 마크다운 리포트 내보내기 (--lang ko | en)
 python -m paper_referee review paper.pdf --venue ieee_tpami --mode critique --lang ko --out review_ko.md
 python -m paper_referee review paper.pdf --venue scs --mode rebuttal --provider openai --lang en --out rebuttal_en.md
 ```
@@ -142,12 +150,13 @@ python -m paper_referee review paper.pdf --venue scs --mode rebuttal --provider 
 ├── src/paper_referee/
 │   ├── __init__.py
 │   ├── __main__.py
-│   ├── cli.py              # serve, audit, add-venue, review 하위 명령
+│   ├── cli.py              # serve, audit, upgrade-bib, add-venue, review 하위 명령
 │   ├── models.py           # Pydantic v2 스키마 및 엔트로피 보정 수식
 │   ├── providers.py        # 4대 프로바이더 LLM 엔진 및 실시간 /models 조회
 │   ├── venues.py           # 통합 Q1 VenueRegistry 및 동적 학술지 합성기
 │   ├── harness.py          # PDF, arXiv, LaTeX (.tex+.bib), Markdown 하네스
-│   ├── citations.py        # OpenAlex + DataCite + CrossRef + doi.org 인용 감사
+│   ├── citations.py        # OpenAlex + DataCite + CrossRef + doi.org 인용 감사 및 BibTeX 업그레이더
+│   ├── tables.py           # 결정론적 LaTeX·Markdown 표 및 통계 일관성 감사
 │   ├── openalex.py         # 선행연구 수집 및 학술지 서지 근거 조회
 │   ├── workflow.py         # 4-노드 StateGraph Stage 1 + Stage 2 오케스트레이션
 │   ├── exporter.py         # 영어·한국어 마크다운 심사 리포트 내보내기
@@ -172,7 +181,7 @@ python -m paper_referee review paper.pdf --venue scs --mode rebuttal --provider 
 python -u -m unittest discover -s tests -v
 ```
 
-테스트 스위트는 확률 보정 경계값 검증, 65개 통합 학술지 레지스트리 및 커스텀 저널 영속성, 실제 PDF·LaTeX 하네스와 4단계 인용·철회 감사, OpenAI·Anthropic(`anthropic-version: 2026-10-21` 및 샘플링 파라미터 0개)·OpenAI-Compatible 목업 와이어/SSE 검증, 실시간 Gemini 2-Tier 스크리닝 및 학술지 합성, 영어·한국어 내보내기 및 Flask API 계약, 저장소 위생 검사를 포함합니다.
+21개 테스트 스위트는 확률 보정 경계값 검증, 65개 통합 학술지 레지스트리 및 커스텀 저널 영속성, 실제 PDF·LaTeX 하네스와 4단계 인용·철회 감사, 실시간 arXiv 프리프린트 출판본 매칭 및 바이트 보존형 BibTeX 라운드트립 패치, 단위 정규화 기반 LaTeX·Markdown 표·통계 일관성 감사(양측·단측 Wilcoxon 하한 및 PDF 범위 경계 포함), CLI `audit --upgrade-bib` 및 `upgrade-bib`, OpenAI·Anthropic(`anthropic-version: 2026-10-21` 및 샘플링 파라미터 0개)·OpenAI-Compatible 목업 와이어/SSE 검증, 실시간 Gemini 2-Tier 스크리닝 및 학술지 합성, Flask API(`POST /api/upgrade_bibtex`), 한글 무누출 영문 마크다운 내보내기, 저장소 위생 검사를 포함합니다.
 
 ---
 
